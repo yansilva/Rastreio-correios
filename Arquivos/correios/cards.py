@@ -58,8 +58,8 @@ def situacao_tiny_concorda(categoria: str, situacao_tiny: str) -> bool:
     """Concordância entre o Tiny e os Correios.
 
     Entregue concorda com Tiny entregue; em trânsito (inclusive retirada e saiu para entrega) concorda com Tiny enviado.
-    Pedido ainda não enviado só destoa quando o Tiny já diz "enviado" ou "entregue": situações de preparo
-    ("Pronto para envio", "Aprovado", "Em aberto") são normais enquanto o objeto não foi postado.
+    Pedido ainda não enviado só destoa quando o Tiny já diz "enviado" ou "entregue" (a linha na tela, porém,
+    não aparece para não enviados: ver situacao_tiny_visivel).
     """
     tiny = _normalizar(situacao_tiny)
     if categoria == "entregue":
@@ -70,7 +70,13 @@ def situacao_tiny_concorda(categoria: str, situacao_tiny: str) -> bool:
 
 
 def situacao_tiny_visivel(categoria: str, situacao_tiny: str, divergencia: str) -> bool:
-    """A linha 'Situação no Tiny' aparece quando diverge, ou quando a regra de divergência já aponta algo."""
+    """A linha 'Situação no Tiny' aparece quando diverge, ou quando a regra de divergência já aponta algo.
+
+    Pedido ainda não enviado nunca mostra a linha: o Tiny vira "Enviado" quando a etiqueta é emitida, antes da
+    postagem. A divergência de "sem postagem" segue no selo âmbar e no texto de divergência.
+    """
+    if categoria == "nao_enviado":
+        return False
     return bool(divergencia) or not situacao_tiny_concorda(categoria, situacao_tiny)
 
 
@@ -377,6 +383,9 @@ def montar_card_pedido(
         atributos += f' data-idade="{idade_dias}"'
     if aviso:
         atributos += ' data-aviso="1"'
+    # Grupo "aguardando postagem": não enviado sem aviso e sem divergência (Sem postagem sempre traz divergência)
+    if "nao_enviado" in tokens.split() and not aviso and not divergencia and chave_descricao != "sem_postagem":
+        atributos += ' data-grupo="aguardando-postagem"'
 
     historico = ""
     if len(eventos_html) > 1:

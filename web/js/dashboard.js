@@ -122,6 +122,8 @@ function definirVisao(modo) {
     } else if (envoltorio) {
         envoltorio.hidden = true;
     }
+    // O grupo "aguardando postagem" existe só nos Cartões e na Compacta
+    atualizarGrupoPostagem();
 }
 
 function textoDe(elemento) {
@@ -227,6 +229,11 @@ function ordenarTabelaPor(chave) {
 function verCartao(card) {
     // Não grava a preferência: a visão escolhida pelo operador continua salva
     definirVisao('cartoes');
+    // Cartão dentro do grupo recolhido: abre o grupo antes de rolar e focar (grava a preferência como aberto)
+    if (getComputedStyle(card).display === 'none' && card.getAttribute('data-grupo') === 'aguardando-postagem') {
+        definirGrupoPostagem(true);
+        atualizarGrupoPostagem();
+    }
     card.scrollIntoView({ block: 'start' });
     card.setAttribute('tabindex', '-1');
     card.focus();
@@ -442,6 +449,7 @@ function applyFilters() {
     // Mostra/esconde botão Limpar
     updateClearButton();
     initialRenderDone = true;
+    atualizarGrupoPostagem();
     atualizarTabela();
 }
 
@@ -537,6 +545,80 @@ function ordenarPedidos(modo) {
     });
 
     cartoes.forEach(function(cartao) { lista.appendChild(cartao); });
+    atualizarGrupoPostagem();
+}
+
+// Grupo "aguardando postagem": na visão padrão (sem filtro, sem busca, ordem por urgência, Cartões ou Compacta) os pedidos
+// marcados com data-grupo="aguardando-postagem" viram um cabeçalho recolhível, com 3 ou mais. Os cartões continuam irmãos
+// dentro de .orders-list; fechado, a lista ganha .grupo-fechado (classe própria, nunca order-hidden, que é do filtro).
+var MINIMO_GRUPO_POSTAGEM = 3;
+
+// Estado aberto/fechado em memória: o localStorage só dá o valor inicial e persiste (se ele falhar, o grupo ainda abre e fecha)
+var estadoGrupoPostagem = null;
+
+function grupoPostagemAberto() {
+    if (estadoGrupoPostagem === null) estadoGrupoPostagem = lerPreferencia('grupoPostagem') === 'aberto';
+    return estadoGrupoPostagem;
+}
+
+function definirGrupoPostagem(abrir) {
+    estadoGrupoPostagem = abrir;
+    gravarPreferencia('grupoPostagem', abrir ? 'aberto' : 'fechado');
+}
+
+function criarGrupoPostagem() {
+    var grupo = document.createElement('div');
+    grupo.className = 'order-group';
+    grupo.id = 'grupoPostagem';
+    grupo.hidden = true;
+    var botao = document.createElement('button');
+    botao.type = 'button';
+    botao.className = 'order-group-toggle';
+    botao.innerHTML =
+        '<svg class="icon icon-inbox order-group-icone" aria-hidden="true" focusable="false"><use href="#i-inbox"></use></svg>' +
+        '<span class="order-group-texto">' +
+            // Celular: título curto visível; o longo fica para o leitor de tela (mesmo padrão dos chips)
+            '<span class="order-group-titulo"><strong class="order-group-numero"></strong> <span class="rotulo-longo">pedidos aguardando postagem</span><span class="rotulo-curto" aria-hidden="true">aguardando postagem</span></span>' +
+            '<span class="order-group-desc">Etiqueta emitida, ainda sem postagem nos Correios</span>' +
+        '</span>' +
+        '<span class="order-group-acao"><span class="order-group-rotulo"></span>' +
+        '<svg class="icon icon-chevron-down order-group-seta" aria-hidden="true" focusable="false"><use href="#i-chevron-down"></use></svg></span>';
+    botao.addEventListener('click', function() {
+        definirGrupoPostagem(botao.getAttribute('aria-expanded') !== 'true');
+        atualizarGrupoPostagem();
+        // O foco fica no botão ao abrir e ao fechar (em navegadores que não focam o botão no clique, e ao fechar com o foco num cartão que some)
+        botao.focus();
+    });
+    grupo.appendChild(botao);
+    return grupo;
+}
+
+function atualizarGrupoPostagem() {
+    var lista = document.querySelector('.orders-list');
+    if (!lista) return;
+    var cartoes = Array.prototype.slice.call(lista.querySelectorAll(':scope > .order-card[data-grupo="aguardando-postagem"]'));
+    var seletorOrdem = document.getElementById('sortSelect');
+    var ordem = seletorOrdem ? seletorOrdem.value : 'urgencia';
+    var ativo = cartoes.length >= MINIMO_GRUPO_POSTAGEM && !activeStatusFilter && !currentSearchTerm.trim() &&
+        ordem === 'urgencia' && visaoAtiva !== 'tabela';
+    var grupo = document.getElementById('grupoPostagem');
+    if (!ativo) {
+        if (grupo) grupo.hidden = true;
+        lista.classList.remove('grupo-fechado');
+        return;
+    }
+    if (!grupo) grupo = criarGrupoPostagem();
+    // Antes do primeiro cartão do grupo na ordem atual (depois de em trânsito, antes dos encerrados)
+    if (grupo.nextElementSibling !== cartoes[0] || grupo.parentNode !== lista) lista.insertBefore(grupo, cartoes[0]);
+    var botao = grupo.querySelector('.order-group-toggle');
+    var aberto = grupoPostagemAberto();
+    grupo.hidden = false;
+    grupo.querySelector('.order-group-numero').textContent = String(cartoes.length);
+    grupo.querySelector('.order-group-rotulo').textContent = aberto ? 'Ocultar' : 'Mostrar';
+    botao.setAttribute('aria-expanded', aberto ? 'true' : 'false');
+    // Nome acessível: o texto inteiro, como no brief; o estado (recolhido/expandido) vem do aria-expanded
+    botao.setAttribute('aria-label', cartoes.length + ' pedidos aguardando postagem. Etiqueta emitida, ainda sem postagem nos Correios. ' + (aberto ? 'Ocultar' : 'Mostrar'));
+    lista.classList.toggle('grupo-fechado', !aberto);
 }
 
 // Preferências da tela (ordem e históricos abertos) sobrevivem à atualização da página

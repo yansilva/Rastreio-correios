@@ -43,18 +43,14 @@ class TestRegraDeVisibilidade(unittest.TestCase):
     def test_concorda_em_transito_com_enviado(self):
         self.assertFalse(situacao_tiny_visivel("em_transito", "Enviado", ""))
 
-    def test_nao_enviado_so_mostra_a_linha_quando_o_tiny_diz_enviado_ou_entregue(self):
-        for tiny in ("Enviado", "ENVIADO ", "Entregue"):
-            with self.subTest(tiny=tiny):
-                self.assertTrue(situacao_tiny_visivel("nao_enviado", tiny, ""))
-
-    def test_nao_enviado_com_situacao_de_pedido_ainda_em_preparo_nao_mostra_a_linha(self):
-        for tiny in ("Pronto para envio", "Aprovado", "Em aberto", "Cancelado", ""):
+    def test_nao_enviado_nunca_mostra_a_linha(self):
+        # O Tiny vira "Enviado" quando a etiqueta é emitida, antes da postagem: a linha não informa nada
+        for tiny in ("Enviado", "ENVIADO ", "Entregue", "Pronto para envio", "Aprovado", "Em aberto", ""):
             with self.subTest(tiny=tiny):
                 self.assertFalse(situacao_tiny_visivel("nao_enviado", tiny, ""))
 
-    def test_nao_enviado_com_divergencia_explicita_mostra_a_linha(self):
-        self.assertTrue(situacao_tiny_visivel("nao_enviado", "Aprovado", "Tiny diz 'Aprovado', mas ..."))
+    def test_nao_enviado_com_divergencia_de_sem_postagem_tambem_nao_mostra_a_linha(self):
+        self.assertFalse(situacao_tiny_visivel("nao_enviado", "Enviado", "Tiny diz 'enviado', mas ..."))
 
     def test_concorda_ignora_caixa_e_acento(self):
         self.assertFalse(situacao_tiny_visivel("em_transito", "ENVIADO ", ""))

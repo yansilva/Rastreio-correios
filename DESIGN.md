@@ -346,7 +346,7 @@ Bordas sempre de 1px. A timeline usa trilho de 3px em `--color-border`. Nenhum a
 ### Cartões de pedido (`.order-card`)
 - Fundo Superfície, borda `--color-border`, raio de 10px, sem sombra; hover com borda forte e `--shadow-md`.
 - **Cabeçalho (`.order-header`):** fundo Superfície (não mais cinza) e borda inferior de 1px; 14×16px. À esquerda, "#43122" e o cliente em Title; abaixo, o rastreio em mono 13px. À direita, o selo, "Último evento hoje" e "Copiar rastreio".
-- **Situação no Tiny (`.order-tiny-status`):** só aparece quando a situação do Tiny diverge do status dos Correios (decisão do usuário, 2026-11-24). Quando confirma o que os Correios já dizem (por exemplo, "Enviado" com o pedido em trânsito), a linha não é renderizada. **Pedido não enviado** (`nao_enviado`, os Correios ainda não têm o objeto): a linha só aparece quando o Tiny diz "enviado" ou "entregue"; "Pronto para envio" e os outros estados de preparação são coerentes e não aparecem (19ª crítica, 2026-11-30). O resto da regra continua igual. Quem decide se diverge é o backend (`Arquivos/correios/cards.py`); o frontend não esconde por CSS. O selo "Tiny desatualizado" continua para a divergência que pede ação.
+- **Situação no Tiny (`.order-tiny-status`):** só aparece quando a situação do Tiny diverge do status dos Correios (decisão do usuário, 2026-11-24). Quando confirma o que os Correios já dizem (por exemplo, "Enviado" com o pedido em trânsito), a linha não é renderizada. **Pedido não enviado** (`nao_enviado`, os Correios ainda não têm o objeto): a linha **nunca aparece** (21ª crítica, 2026-11-30, aprovado pelo usuário; substitui a regra da 19ª). O Tiny vira "Enviado" quando a etiqueta é emitida, antes da postagem: isso é o fluxo normal, não divergência. O caso que importa, etiqueta parada há mais de 2 dias, já aparece no selo âmbar "Sem postagem", com a divergência dele. O resto da regra continua igual. Quem decide se diverge é o backend (`Arquivos/correios/cards.py`); o frontend não esconde por CSS. O selo "Tiny desatualizado" continua para a divergência que pede ação.
 - **Evento:** data em Secondary tabular, texto em Body, local em peso 600.
 - **Timeline:** trilho de 3px em `--color-border`, bolinha de 10px. Evento crítico pinta bolinha e trilho na cor do status, sem fundo tingido.
 - **Encerrados (`.order-closed`):** título em Tinta Discreta, no fim da lista.
@@ -389,6 +389,17 @@ Status de quando o último evento (ignorando os avisos) é "Objeto saiu para ent
 - **Compacta e Tabela:** o selo; quando atrasado, o texto de atraso abaixo dele (na Tabela, na célula Status).
 - **Legenda:** entra em "O que significam os status?", depois de "Aguardando retirada".
 - **Ordem da lista:** não muda; segue a urgência.
+
+### Grupo aguardando postagem (`.order-group`, definido em 2026-11-30)
+Aprovado pelo usuário na 21ª crítica. Os pedidos "Não enviado" no fluxo normal (etiqueta emitida, sem postagem) viram um cabeçalho recolhido na visão padrão. Brief: `.equipe/brief-agrupar-nao-enviados.md`.
+- **Quem entra:** `.order-card[data-grupo="aguardando-postagem"]`, marcado pelo backend. Ficam de fora o "Sem postagem", o pedido com aviso e o pedido com "Tiny desatualizado". O grupo só existe com 3 ou mais pedidos.
+- **Quando existe:** só na visão padrão (sem filtro, sem busca, ordem por urgência, Cartões ou Compacta). Filtro, busca, outra ordem e a Tabela mostram os cartões normais.
+- **Elemento:** botão nativo `.order-group-toggle` com `aria-expanded`, gerado pelo JS antes do primeiro cartão do grupo. Não é `details`: os cartões continuam irmãos em `.orders-list`. Fechado, a lista ganha `grupo-fechado` e os cartões do grupo ficam com `display: none` (classe própria, nunca `order-hidden`).
+- **Texto:** "**N** pedidos aguardando postagem" (14px/600, Tinta), "Etiqueta emitida, ainda sem postagem nos Correios" (13px, Tinta Discreta) e "Mostrar"/"Ocultar" (13px/500, `--color-link`) com `i-chevron-down` girando 180° em 120ms (sem transição com movimento reduzido). Ícone `i-inbox` em Tinta Discreta.
+- **Caixa:** Superfície, borda `--color-border`, raio de 10px; botão com 48px de altura mínima no desktop e 56px no celular; hover em Superfície 2. Sem cor de status.
+- **Celular (≤640px):** uma linha só. O título visível é o curto, "**N** aguardando postagem", e o longo vai para o leitor de tela (`.rotulo-longo` / `.rotulo-curto`, como nos chips). A descrição fica `.sr-only`. Motivo: em 360px o título longo e a descrição quebravam, e o cabeçalho chegava a 107px.
+- **Contadores:** nada muda (pílulas, resumo, faixa e "N pedidos").
+- **Decisões do usuário (2026-11-30):** entram todos os não enviados elegíveis, sem olhar a data da etiqueta; o estado aberto/fechado é lembrado no `localStorage` (`painel.grupoPostagem`, fechado na primeira vez); a Tabela fica sem grupo.
 
 ### Tabelas (`.orders-table`, `.table-wrapper`)
 - Contêiner com fundo Superfície, borda `--color-border`, raio de 10px.
