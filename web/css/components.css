@@ -2896,6 +2896,58 @@ b,
 }
 
 /* Movimento reduzido: nada anima, nem as transições desta camada */
+/* Compacta no celular: "Copiar rastreio" vira botão só de ícone (44x44), na mesma linha do selo.
+   O nome acessível continua no aria-label do HTML ("Copiar rastreio <código>"); o texto visível some com font-size:0.
+   A meta vira flex com quebra: selo, botão e idade na 1ª linha (a idade cai para a 2ª se não couber); atraso, Aviso e Tiny em linhas próprias. */
+@media (max-width: 640px) {
+    .orders-list.is-compact .order-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 4px 8px;
+    }
+
+    .orders-list.is-compact .order-meta > .btn-copy {
+        order: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        min-height: 44px;
+        padding: 0;
+        font-size: 0;
+        line-height: 0;
+    }
+
+    .orders-list.is-compact .order-meta > .btn-copy::before {
+        content: "";
+        width: 20px;
+        height: 20px;
+        background-color: currentColor;
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='13' height='13' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3C/svg%3E") center / contain no-repeat;
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='13' height='13' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+
+    .orders-list.is-compact .order-meta > .order-age {
+        order: 2;
+        margin-left: auto;
+    }
+
+    /* Abaixo da primeira linha, na ordem do HTML: atraso (linha toda, sem fundo), depois Aviso, divergência e Tiny */
+    .orders-list.is-compact .order-meta > .order-atraso,
+    .orders-list.is-compact .order-meta > .badge-aviso,
+    .orders-list.is-compact .order-meta > .badge-divergencia,
+    .orders-list.is-compact .order-meta > .order-tiny-status {
+        order: 3;
+    }
+
+    .orders-list.is-compact .order-meta > .order-atraso {
+        flex-basis: 100%;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .dash-card,
     .summary-card,
