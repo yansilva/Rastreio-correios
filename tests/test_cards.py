@@ -71,7 +71,8 @@ class TestSeloStatus(unittest.TestCase):
 
     def test_em_transito_e_nao_enviado(self):
         self.assertEqual(selo_status("em_transito"), ("Em trânsito", "badge-blue"))
-        self.assertEqual(selo_status("nao_enviado"), ("Não enviado", "badge-yellow"))
+        # Cinza: ainda não é problema; o âmbar fica para "Sem postagem"
+        self.assertEqual(selo_status("nao_enviado"), ("Não enviado", "badge-neutral"))
 
 
 class TestPrioridade(unittest.TestCase):

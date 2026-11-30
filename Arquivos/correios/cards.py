@@ -55,10 +55,17 @@ def divergencia_tiny(categoria: str, situacao_tiny: str) -> str:
 
 
 def situacao_tiny_concorda(categoria: str, situacao_tiny: str) -> bool:
-    """Regra simples: Correios entregue com Tiny entregue, ou Correios não entregue com Tiny enviado."""
+    """Concordância entre o Tiny e os Correios.
+
+    Entregue concorda com Tiny entregue; em trânsito (inclusive retirada e saiu para entrega) concorda com Tiny enviado.
+    Pedido ainda não enviado só destoa quando o Tiny já diz "enviado" ou "entregue": situações de preparo
+    ("Pronto para envio", "Aprovado", "Em aberto") são normais enquanto o objeto não foi postado.
+    """
     tiny = _normalizar(situacao_tiny)
     if categoria == "entregue":
         return tiny == "entregue"
+    if categoria == "nao_enviado":
+        return tiny not in ("enviado", "entregue")
     return tiny == "enviado"
 
 
@@ -119,7 +126,7 @@ ROTULO_SELO = {
     "atrasado": ("Atrasado", "badge-red"),
     "em_transito": ("Em trânsito", "badge-blue"),
     "saiu_para_entrega": ("Saiu para entrega", "badge-teal"),
-    "nao_enviado": ("Não enviado", "badge-yellow"),
+    "nao_enviado": ("Não enviado", "badge-neutral"),
 }
 
 

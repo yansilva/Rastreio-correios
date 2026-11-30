@@ -154,6 +154,8 @@ function sincronizarSelosAviso(mostrar) {
         // Depois do selo de status e da descrição dele (.sr-only), para a leitura seguir: status, aviso
         var ancora = seloStatus.nextElementSibling;
         if (!(ancora && ancora.classList.contains('sr-only'))) ancora = seloStatus;
+        // Se houver a linha de atraso (Saiu para entrega), o aviso vem depois dela: o atraso é mais urgente
+        if (ancora.nextElementSibling && ancora.nextElementSibling.classList.contains('order-atraso')) ancora = ancora.nextElementSibling;
         var partes = criarSeloAviso(textoDe(card.querySelector('.order-aviso-texto')));
         ancora.insertAdjacentElement('afterend', partes[0]);
         partes[0].insertAdjacentElement('afterend', partes[1]);
@@ -306,14 +308,15 @@ function atualizarTabela() {
         selo.className = l.classeSelo;
         selo.textContent = l.status || '—';
         tdStatus.appendChild(selo);
-        if (l.avisoTexto !== null) {
-            criarSeloAviso(l.avisoTexto).forEach(function(no) { tdStatus.appendChild(no); });
-        }
         if (l.atrasoNo) {
             // Linha própria abaixo do selo: o atraso aparece aqui, sem trocar o selo de status
             var linhaAtraso = document.createElement('div');
             linhaAtraso.appendChild(l.atrasoNo);
             tdStatus.appendChild(linhaAtraso);
+        }
+        // O aviso vem depois do atraso, que é mais urgente
+        if (l.avisoTexto !== null) {
+            criarSeloAviso(l.avisoTexto).forEach(function(no) { tdStatus.appendChild(no); });
         }
         tr.appendChild(tdStatus);
         tr.appendChild(celula(l.idadeTexto.replace(/^Último evento\s*/, '') || '—', 'Último evento'));

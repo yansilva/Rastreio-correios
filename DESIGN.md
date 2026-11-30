@@ -322,7 +322,7 @@ Bordas sempre de 1px. A timeline usa trilho de 3px em `--color-border`. Nenhum a
 - Fundo Superfície, borda `--color-border`, raio de 10px, 14×16px, sem sombra. Hover: borda forte e `--shadow-md`. Ativo: borda de 2px em Azul Ação e fundo Azul Névoa.
 - Número em Number (24px, 600, tabular) na cor Tinta; zerado em Tinta Sutil. Rótulo em Secondary (13px), Tinta Discreta, caixa normal.
 - Ícone do painel: 32×32, fundo Superfície 2, raio de 8px, traço na cor Tinta Discreta (o tom de status só no cartão ativo). Some no celular.
-- Os quatro cartões do painel somam o total; atrasados e aguardando retirada ficam na faixa de ação.
+- Os quatro cartões do painel (Não enviados, Em trânsito, Entregues hoje, Devolvidos) **não somam o total**: o pedido aguardando retirada não entra em nenhum deles (o token `aguardando_retirada` substitui `em_transito`) e fica só na faixa de ação. Os atrasados continuam contados no cartão do status deles e também aparecem na faixa. O total de pedidos é o do contador ao lado da busca.
 
 ### Filtros de status (`.filter-pill`)
 - Antes eram pílulas redondas; agora são **filtros de raio 6px** (`--radius-sm`).
@@ -336,13 +336,17 @@ Bordas sempre de 1px. A timeline usa trilho de 3px em `--color-border`. Nenhum a
 ### Selos (`.badge`, `.dias-badge`)
 - **Style:** bolinha de 6px na cor do texto (`::before`, `border-radius: 50%`) e o texto; 12px peso 600, caixa normal, 2×8px, raio de 6px, `white-space: nowrap`, fundo tingido e borda da mesma família.
 - **Texto:** sempre diz o estado; o atraso diz o nível ("Atrasado · 6 dias · Alto"). A cor nunca é o único sinal.
-- **Variants:** `badge-red` (Crítico, devolvido em alerta), `badge-orange` (Alto), `badge-yellow` (Atenção, aguardando retirada, Tiny desatualizado), `badge-green` (entregue), `badge-purple` (devolvido; com `badge-aviso`, o selo curto "Aviso" das visões Compacta e Tabela), `badge-blue` (em trânsito, postado), `badge-teal` (saiu para entrega).
+- **Variants:** `badge-red` (Crítico, devolvido em alerta), `badge-orange` (Alto), `badge-yellow` (Atenção, aguardando retirada, sem postagem, Tiny desatualizado), `badge-neutral` (não enviado), `badge-green` (entregue), `badge-purple` (devolvido; com `badge-aviso`, o selo curto "Aviso" das visões Compacta e Tabela), `badge-blue` (em trânsito, postado), `badge-teal` (saiu para entrega).
 - **Descrição:** a explicação fica num `<span class="sr-only">` logo depois do selo.
+- **Selo neutro (`badge-neutral`, definido em 2026-11-30, 19ª crítica):** "Não enviado". Só tokens que já existem: fundo `--color-surface-hover` (Superfície 2), texto `--color-text-muted` (Tinta Discreta), borda de 1px `--color-border`, bolinha na cor do texto.
+  - Claro: #475467 sobre #f1f3f6, 6,92:1. Escuro: #a3adbb sobre #1b212a, 7,13:1.
+  - Mesmo molde dos outros selos (12px peso 600, 2×8px, raio de 6px).
+- **The Amber Means Action Rule.** O âmbar (`badge-yellow`) fica só para o que pede ação: aguardando retirada, sem postagem (o Tiny diz enviado e os Correios só têm a etiqueta), Atenção (3–4 dias) e Tiny desatualizado. Estado que só espera, como "Não enviado", usa o selo neutro. Com 17 pedidos não enviados em âmbar (19ª crítica), a retirada real sumia na lista.
 
 ### Cartões de pedido (`.order-card`)
 - Fundo Superfície, borda `--color-border`, raio de 10px, sem sombra; hover com borda forte e `--shadow-md`.
 - **Cabeçalho (`.order-header`):** fundo Superfície (não mais cinza) e borda inferior de 1px; 14×16px. À esquerda, "#43122" e o cliente em Title; abaixo, o rastreio em mono 13px. À direita, o selo, "Último evento hoje" e "Copiar rastreio".
-- **Situação no Tiny (`.order-tiny-status`):** só aparece quando a situação do Tiny diverge do status dos Correios (decisão do usuário, 2026-11-24). Quando confirma o que os Correios já dizem (por exemplo, "Enviado" com o pedido em trânsito), a linha não é renderizada. Quem decide se diverge é o backend (`Arquivos/correios/cards.py`); o frontend não esconde por CSS. O selo "Tiny desatualizado" continua para a divergência que pede ação.
+- **Situação no Tiny (`.order-tiny-status`):** só aparece quando a situação do Tiny diverge do status dos Correios (decisão do usuário, 2026-11-24). Quando confirma o que os Correios já dizem (por exemplo, "Enviado" com o pedido em trânsito), a linha não é renderizada. **Pedido não enviado** (`nao_enviado`, os Correios ainda não têm o objeto): a linha só aparece quando o Tiny diz "enviado" ou "entregue"; "Pronto para envio" e os outros estados de preparação são coerentes e não aparecem (19ª crítica, 2026-11-30). O resto da regra continua igual. Quem decide se diverge é o backend (`Arquivos/correios/cards.py`); o frontend não esconde por CSS. O selo "Tiny desatualizado" continua para a divergência que pede ação.
 - **Evento:** data em Secondary tabular, texto em Body, local em peso 600.
 - **Timeline:** trilho de 3px em `--color-border`, bolinha de 10px. Evento crítico pinta bolinha e trilho na cor do status, sem fundo tingido.
 - **Encerrados (`.order-closed`):** título em Tinta Discreta, no fim da lista.

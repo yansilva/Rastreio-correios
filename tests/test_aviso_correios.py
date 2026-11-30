@@ -212,7 +212,8 @@ class TestPainelComCache(unittest.TestCase):
         for bloco in re.split(r'(?=<div class="order-card)', html)[1:]:
             cartoes[re.search(r'data-pedido="(\d+)"', bloco).group(1)] = bloco
         self.assertIn('data-aviso="1"', cartoes["43312"])
-        self.assertIn('data-status="em_transito com_aviso"', cartoes["43312"])
+        # Os eventos do 43312 têm data fixa: passados 3 dias da postagem ele também é "atrasado"
+        self.assertRegex(cartoes["43312"], r'data-status="em_transito(?: atrasado)? com_aviso"')
         self.assertIn(f'<span class="order-aviso-texto">{AVISO_PRAZO}</span>', cartoes["43312"])
         self.assertNotIn("data-aviso", cartoes["9311"])
         self.assertNotIn("com_aviso", cartoes["9311"])

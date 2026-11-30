@@ -98,6 +98,9 @@ def formatar_evento_html(evento, selo_cabecalho=""):
     cidade = endereco.get("cidade", "")
     uf = endereco.get("uf", "")
     local = f"{cidade}/{uf}".strip("/")
+    # Evento de sistema (ex.: "Etiqueta emitida") vem só com o país: não é um local, então não aparece
+    if local == "BR":
+        local = ""
     detalhe = evento.get("detalhe", "")
 
     try:
@@ -136,6 +139,7 @@ def formatar_evento_html(evento, selo_cabecalho=""):
 
     # Textos vindos dos Correios saem escapados: "<" e "&" não quebram a página
     detalhe_html = f'<div class="event-detail">{escape(detalhe)}</div>' if detalhe else ""
+    local_html = f" - <strong>{escape(local)}</strong>" if local else ""
 
     return f"""
     <div class="event {status_class}">
@@ -143,7 +147,7 @@ def formatar_evento_html(evento, selo_cabecalho=""):
             <span class="event-date">{dt_br}</span>
             {badge}
         </div>
-        <div class="event-desc">{escape(desc)} - <strong>{escape(local)}</strong></div>
+        <div class="event-desc">{escape(desc)}{local_html}</div>
         {detalhe_html}
     </div>
     """

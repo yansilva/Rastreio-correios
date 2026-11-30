@@ -386,6 +386,49 @@ class TestTrackingService(unittest.TestCase):
         )
         self.assertIsNone(TrackingService.verificar_atraso(obj_ok, "1004", "Aprovado", data_referencia=ref_now))
 
+    def test_atraso_conta_dias_de_calendario_e_nao_blocos_de_24h(self):
+        """Postado às 18h, 4 dias depois às 08h: são 4 dias de calendário (e não 3 blocos de 24 h)."""
+        objeto = ObjetoRastreio(
+            codigo="AA444444444BR",
+            status_categoria="em_transito",
+            is_postado=True,
+            data_postagem_dt=datetime(2026, 11, 23, 18, 0, 0),
+        )
+        atraso = TrackingService.verificar_atraso(
+            objeto, "1010", "Enviado", data_referencia=datetime(2026, 11, 27, 8, 0, 0)
+        )
+        self.assertIsNotNone(atraso)
+        self.assertEqual(atraso.dias_transito, 4)
+
+    def test_atraso_no_limite_de_calendario_nao_conta(self):
+        """Postado às 08h, 3 dias depois às 23h: 3 dias de calendário, ainda dentro do prazo."""
+        objeto = ObjetoRastreio(
+            codigo="AA333333333BR",
+            status_categoria="em_transito",
+            is_postado=True,
+            data_postagem_dt=datetime(2026, 11, 23, 8, 0, 0),
+        )
+        self.assertIsNone(
+            TrackingService.verificar_atraso(
+                objeto, "1011", "Enviado", data_referencia=datetime(2026, 11, 26, 23, 0, 0)
+            )
+        )
+
+    def test_atraso_do_43312_e_7_dias_em_qualquer_hora_do_dia(self):
+        """Postado em 23/11 às 10h: em 30/11 são 7 dias antes ou depois das 10h."""
+        objeto = ObjetoRastreio(
+            codigo="AE192204124BR",
+            status_categoria="em_transito",
+            is_postado=True,
+            data_postagem_dt=datetime(2026, 11, 23, 10, 0, 0),
+        )
+        for hora in (0, 9, 10, 23):
+            with self.subTest(hora=hora):
+                atraso = TrackingService.verificar_atraso(
+                    objeto, "43312", "Enviado", data_referencia=datetime(2026, 11, 30, hora, 0, 0)
+                )
+                self.assertEqual(atraso.dias_transito, 7)
+
     def test_entregue_nao_consta_como_atrasado(self):
         """Valida que pedidos já entregues com sucesso não aparecem no relatório de atrasados."""
         ref_now = datetime(2026, 9, 10, 12, 0, 0)

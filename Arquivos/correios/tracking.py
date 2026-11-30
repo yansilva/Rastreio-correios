@@ -203,7 +203,8 @@ class TrackingService:
         if objeto.is_entregue and not objeto.is_devolvido:
             return None
 
-        dias_transito = (now - objeto.data_postagem_dt).days
+        # Dias de calendário, como o "Último evento há N dias": postado 23/11 e hoje 30/11 são 7 dias em qualquer hora
+        dias_transito = (now.date() - objeto.data_postagem_dt.date()).days
         if dias_transito <= dias_limite:
             return None
 

@@ -470,6 +470,7 @@
     font-size: 0.875rem;
     font-weight: 600;
     color: var(--color-text-muted);
+    white-space: nowrap;
 }
 
 /* Atraso de pedido que saiu para entrega: linha de texto ao lado do selo, na cor da escala de urgência (sem fundo nem borda) */
@@ -671,6 +672,13 @@
     background: var(--color-info-bg);
     color: var(--color-info-text);
     border: 1px solid var(--color-info-border);
+}
+
+/* Selo cinza de "Não enviado": só tokens existentes (6,92:1 no claro, 7,13:1 no escuro) */
+.badge-neutral {
+    background: var(--color-surface-hover);
+    color: var(--color-text-muted);
+    border: 1px solid var(--color-border);
 }
 
 /* Saiu para entrega: teal, o degrau entre o azul (Em trânsito) e o verde (Entregue) */
@@ -937,7 +945,7 @@
 
 .num-total { color: var(--color-link); }
 .num-critico { color: var(--color-danger); }
-.num-alto { color: var(--color-high); }
+.num-alto { color: var(--color-high-text); }
 .num-atencao { color: var(--color-warning); }
 
 .table-wrapper {
@@ -1045,6 +1053,8 @@ tbody tr:hover {
     /* Divergência do Tiny: é o badge que vem depois do selo (o selo amarelo de "Aguardando retirada" é o primeiro) */
     /* grid-row auto: cai na primeira linha livre (2 sem atraso; 3 com a linha do atraso) */
     .order-meta > .badge-divergencia { grid-column: 1 / -1; grid-row: auto; justify-self: start; }
+    /* Selo "Aviso" (Compacta): posição própria na grade, sem cair em cima do selo de status (coluna 1, linha 1) */
+    .order-meta > .badge-aviso { grid-column: 1 / -1; grid-row: auto; justify-self: start; }
     .order-meta > .order-age { grid-column: 2 / 4; grid-row: 1; justify-self: end; }
     .order-meta > .order-tiny-status { grid-column: 1 / 3; min-width: 0; }
     .order-meta > .btn-copy { grid-column: 3; justify-self: end; }
