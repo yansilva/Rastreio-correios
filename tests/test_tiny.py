@@ -255,7 +255,9 @@ class TestPeriodoDeBuscaDoTiny(unittest.TestCase):
     def test_busca_pede_o_periodo_de_60_dias(self, mock_pesquisa):
         from datetime import datetime, timedelta
 
-        TinyOrderService(config=TinyConfig(token="x")).buscar_pedidos_recentes()
+        # Fluxo real: tiny_rastreio.buscar_pedidos (o painel e o executar_rastreio usam este)
+        with patch.dict(os.environ, {"TOKEN_TINY": "x"}), patch("builtins.print"):
+            tiny_rastreio.buscar_pedidos()
         data_inicial, data_final = mock_pesquisa.call_args.args
         hoje = datetime.now()
         self.assertEqual(data_final, hoje.strftime("%d/%m/%Y"))
@@ -279,11 +281,10 @@ class TestTinyRetrocompatibilidade(unittest.TestCase):
             }
         ]
 
-        with patch.object(tiny_rastreio, "TOKEN", "fake_token_123"):
-            with patch.dict(os.environ, {"TOKEN_TINY": "fake_token_123"}):
-                pedidos = tiny_rastreio.buscar_pedidos()
-                self.assertEqual(len(pedidos), 1)
-                self.assertEqual(pedidos[0]["pedido"]["numero"], "3001")
+        with patch.dict(os.environ, {"TOKEN_TINY": "fake_token_123"}):
+            pedidos = tiny_rastreio.buscar_pedidos()
+            self.assertEqual(len(pedidos), 1)
+            self.assertEqual(pedidos[0]["pedido"]["numero"], "3001")
 
     def test_gerar_csv_fachada(self):
         """Valida que tiny_rastreio.gerar_csv() recebe lista de dicionários e retorna tupla esperada."""

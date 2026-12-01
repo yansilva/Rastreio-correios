@@ -19,7 +19,7 @@ from correios import (
     TrackingService,
     historico_entregas,
 )
-from correios.cache import carregar_cache, salvar_cache
+from correios.cache import carregar_cache, gravar_texto, salvar_cache
 from correios.cards import (
     PRIORIDADE_STATUS,
     bloco_descricoes_status,
@@ -43,22 +43,14 @@ from correios.cards import (
 )
 from correios.exceptions import CorreiosAuthError, CorreiosError
 from correios.icons import ICON_SPRITE
+from correios.models import EventoRastreio
 from correios.navegacao import ferramentas_html, nav_html, salvar_contagem_atrasados
 from correios.pagina_entregues import gerar_pagina_entregues
+from correios.tracking import marcas_do_evento
 
 # Carrega variáveis de ambiente do .env na raiz do projeto ou em Arquivos/
 load_dotenv(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env"))
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
-
-# Configuração e Credenciais Correios
-_config = CorreiosConfig()
-ID_CORREIOS = _config.id_correios
-CONTRATO = _config.contrato
-CODIGO_ACESSO = _config.codigo_acesso
-
-# Endpoints
-URL_TOKEN = _config.url_token
-URL_RASTREIO = _config.url_rastreio
 
 # Arquivos
 CSV_ENTRADA = "rastreios_tiny.csv"
@@ -116,26 +108,24 @@ def formatar_evento_html(evento, selo_cabecalho=""):
     except Exception:
         dt_br = escape(str(dt_iso))
 
-    desc_upper = desc.upper()
-    det_upper = detalhe.upper()
-
+    # O selo vem das marcas do código do evento (a mesma regra do status do cartão), não de palavra solta no texto:
+    # "Sua entrega ou retirada..." (aviso) e "prazo de retirada encerrado" (não entregue) não são retirada
+    marcas = marcas_do_evento(EventoRastreio.de_dicionario(evento))
     status_class = ""
     texto_badge = ""
     classe_badge = ""
 
-    if "RETIRADA" in desc_upper or "RETIRADA" in det_upper:
+    if "retirada" in marcas:
         status_class = "status-warning"
-        texto_badge, classe_badge = "AGUARDANDO RETIRADA", "badge-yellow"
-    elif "REMETENTE" in desc_upper:
+        texto_badge, classe_badge = "Aguardando retirada", "badge-yellow"
+    elif "devolvido" in marcas:
         status_class = "status-devolvido"
-        texto_badge, classe_badge = "DEVOLVIDO AO REMETENTE", "badge-purple"
-    elif "CANCELADA" in desc_upper or "CANCELADA" in det_upper:
+        texto_badge, classe_badge = "Devolvido ao remetente", "badge-purple"
+    elif "CANCELADA" in desc.upper() or "CANCELADA" in detalhe.upper():
+        # "Entrega cancelada" não tem código no mapa de marcas: fica a checagem pelo texto
         status_class = "status-warning"
-        texto_badge, classe_badge = "ENTREGA CANCELADA", "badge-yellow"
-    elif "DEVOLVIDO" in desc_upper or "DEVOLUÇÃO" in desc_upper:
-        status_class = "status-devolvido"
-        texto_badge, classe_badge = "DEVOLVIDO", "badge-purple"
-    elif "POSTADO" in desc_upper:
+        texto_badge, classe_badge = "Entrega cancelada", "badge-yellow"
+    elif "postado" in marcas:
         # Verde é "entregue" (One Meaning Per Color): postagem é etapa de trânsito, então azul
         texto_badge, classe_badge = "Postado", "badge-blue"
 
@@ -173,8 +163,13 @@ def _versao_assets() -> int:
     )
 
 
-def processar(usar_cache=False):
-    """Gera os relatórios HTML. Com `usar_cache=True` reaproveita o último retorno dos Correios, sem rede."""
+def processar(usar_cache=False, pasta_dados=None, pasta_saida=None):
+    """Gera os relatórios HTML. Com `usar_cache=True` reaproveita o último retorno dos Correios, sem rede.
+
+    `pasta_dados` (CSV, cache, histórico e contagem) e `pasta_saida` (as páginas) só mudam de lugar para a
+    demonstração; sem eles valem `Arquivos/` e a raiz do projeto, como sempre.
+    """
+    pasta_dados = pasta_dados or os.path.dirname(os.path.abspath(__file__))
     if not usar_cache:
         config = CorreiosConfig()
         if not config.credenciais_preenchidas():
@@ -192,7 +187,7 @@ def processar(usar_cache=False):
             obter_token(cliente_correios)
 
         # Cache das respostas dos Correios, na mesma pasta do script
-        caminho_cache = os.path.join(os.path.dirname(os.path.abspath(__file__)), CACHE_ARQUIVO)
+        caminho_cache = os.path.join(pasta_dados, CACHE_ARQUIVO)
         objetos_cache = {}
         objetos_anteriores = {}
         rastreios_com_dado_anterior = 0
@@ -214,12 +209,12 @@ def processar(usar_cache=False):
 
         # Histórico dos pedidos entregues (aba Entregues), na mesma pasta do script e fora do git
         agora = datetime.now()
-        caminho_historico = os.path.join(os.path.dirname(os.path.abspath(__file__)), historico_entregas.ARQUIVO)
+        caminho_historico = os.path.join(pasta_dados, historico_entregas.ARQUIVO)
         historico = historico_entregas.carregar(caminho_historico)
         acompanhados_novo = {}
 
         # Garante que procuramos o CSV na mesma pasta do script
-        caminho_csv = os.path.join(os.path.dirname(os.path.abspath(__file__)), CSV_ENTRADA)
+        caminho_csv = os.path.join(pasta_dados, CSV_ENTRADA)
         print(f"Lendo '{caminho_csv}'...")
 
         vendas = []
@@ -601,11 +596,10 @@ def processar(usar_cache=False):
         )
 
         # Salva o relatório na raiz do projeto (um nível acima de Arquivos/)
-        pasta_projeto = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        pasta_projeto = pasta_saida or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         caminho_html = os.path.join(pasta_projeto, RELATORIO_HTML)
 
-        with open(caminho_html, mode="w", encoding="utf-8") as f:
-            f.write(final_html)
+        gravar_texto(caminho_html, final_html)
 
         print(f"\nSucesso! Relatório HTML premium salvo em '{caminho_html}'.")
 
@@ -617,7 +611,7 @@ def processar(usar_cache=False):
         total_atrasados = len(atrasados_data)
         # A página de Frete mostra o mesmo número na aba Atrasados
         # Pasta lida no momento da chamada (como o cache), para os testes poderem desviar a gravação
-        salvar_contagem_atrasados(os.path.dirname(os.path.abspath(__file__)), total_atrasados)
+        salvar_contagem_atrasados(pasta_dados, total_atrasados)
 
         # Calcula contagens por urgência
         niveis = [urgencia_atraso(x["dias_transito"])[1] for x in atrasados_data]
@@ -756,8 +750,7 @@ def processar(usar_cache=False):
 </html>"""
 
         caminho_atrasados = os.path.join(pasta_projeto, RELATORIO_ATRASADOS)
-        with open(caminho_atrasados, mode="w", encoding="utf-8") as f:
-            f.write(atrasados_html_page)
+        gravar_texto(caminho_atrasados, atrasados_html_page)
 
         print(
             f"Página de atrasados salva em '{caminho_atrasados}' ({len(atrasados_data)} pedido(s) com mais de 3 dias)."

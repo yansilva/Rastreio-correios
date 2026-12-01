@@ -14,6 +14,7 @@ import time
 from collections import Counter
 from typing import Any
 
+from correios.cache import gravar_texto
 from correios.icons import ICON_SPRITE, icone
 from correios.navegacao import nav_html
 
@@ -1145,8 +1146,7 @@ class FreteReportGenerator:
         pasta_projeto = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         caminho_html = os.path.join(pasta_projeto, config.relatorio_html)
 
-        with open(caminho_html, mode='w', encoding='utf-8') as f:
-            f.write(html_page)
+        gravar_texto(caminho_html, html_page)
 
         # Gera o alert_frete.js
         self._gerar_alert_js(pasta_projeto, pedidos_com_prazo_longo)
@@ -1166,8 +1166,7 @@ class FreteReportGenerator:
         js_content = _ALERT_JS_TEMPLATE.replace("__PEDIDOS__", json.dumps(pedidos_com_prazo_longo))
 
         caminho_js = os.path.join(pasta_projeto, "alert_frete.js")
-        with open(caminho_js, mode='w', encoding='utf-8') as f:
-            f.write(js_content)
+        gravar_texto(caminho_js, js_content)
 
 
 # Modal de aviso de prazo longo (alert_frete.js). Texto bruto: sem f-string, o marcador

@@ -598,6 +598,12 @@ class TestFreteService(unittest.TestCase):
 class TestFreteReportGenerator(unittest.TestCase):
     """Testes da geração de relatório HTML."""
 
+    def setUp(self):
+        # A gravação é atômica (.tmp + os.replace): com open simulado, não há .tmp para renomear
+        patcher = patch("os.replace")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_gerar_html_sem_pedidos(self):
         """Valida geração de HTML com lista vazia (estado vazio)."""
         config = FreteConfig(cep_origem="05617010")

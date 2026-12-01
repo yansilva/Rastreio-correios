@@ -21,11 +21,13 @@ from correios import TrackingService  # noqa: E402
 from correios.cache import salvar_cache  # noqa: E402
 
 
-def _evento(descricao, detalhe=""):
+def _evento(descricao, detalhe="", codigo="", tipo=""):
     return {
         "dtHrCriado": "2026-10-10T10:00:00",
         "descricao": descricao,
         "detalhe": detalhe,
+        "codigo": codigo,
+        "tipo": tipo,
         "unidade": {"endereco": {"cidade": "SAO PAULO", "uf": "SP"}},
     }
 
@@ -48,7 +50,50 @@ class TestSeloDoEventoUnitario(unittest.TestCase):
         html = consulta_correios.formatar_evento_html(
             _evento("Objeto devolvido ao remetente"), selo_cabecalho="Devolvido"
         )
-        self.assertIn('<span class="badge badge-purple">DEVOLVIDO AO REMETENTE</span>', html)
+        self.assertIn('<span class="badge badge-purple">Devolvido ao remetente</span>', html)
+
+
+class TestSeloPelaRegraDoCodigo(unittest.TestCase):
+    """O selo do evento vem das marcas do código (marcas_do_evento), não de palavra solta no texto."""
+
+    def test_aviso_fc08_com_a_palavra_retirada_nao_ganha_selo_de_retirada(self):
+        evento = _evento("Sua entrega ou retirada nos Correios pode levar mais tempo do que o previsto", codigo="FC", tipo="08")
+        html = consulta_correios.formatar_evento_html(evento, selo_cabecalho="Em trânsito")
+        self.assertNotIn("retirada</span>", html.lower())
+        self.assertNotIn('class="badge', html)
+        self.assertNotIn("status-warning", html)
+
+    def test_nao_entregue_bdi26_prazo_de_retirada_encerrado_nao_ganha_selo_de_retirada(self):
+        evento = _evento("Não entregue - prazo de retirada encerrado", codigo="BDI", tipo="26")
+        html = consulta_correios.formatar_evento_html(evento, selo_cabecalho="Em trânsito")
+        self.assertNotIn('class="badge', html)
+
+    def test_ldi01_aguardando_retirada_ganha_selo_amarelo_sem_caixa_alta(self):
+        evento = _evento("Objeto aguardando retirada no endereço indicado", codigo="LDI", tipo="01")
+        html = consulta_correios.formatar_evento_html(evento, selo_cabecalho="Em trânsito")
+        self.assertIn('<span class="badge badge-yellow">Aguardando retirada</span>', html)
+        self.assertIn("status-warning", html)
+
+    def test_devolvido_pelo_codigo_bde23(self):
+        evento = _evento("Objeto entregue ao remetente", codigo="BDE", tipo="23")
+        html = consulta_correios.formatar_evento_html(evento, selo_cabecalho="Em trânsito")
+        self.assertIn('<span class="badge badge-purple">Devolvido ao remetente</span>', html)
+        self.assertIn("status-devolvido", html)
+
+    def test_postado_pelo_codigo_po01(self):
+        evento = _evento("Objeto postado", codigo="PO", tipo="01")
+        self.assertIn(
+            '<span class="badge badge-blue">Postado</span>',
+            consulta_correios.formatar_evento_html(evento, selo_cabecalho="Em trânsito"),
+        )
+
+    def test_entrega_cancelada_continua_pelo_texto(self):
+        html = consulta_correios.formatar_evento_html(_evento("Entrega cancelada"), selo_cabecalho="Em trânsito")
+        self.assertIn('<span class="badge badge-yellow">Entrega cancelada</span>', html)
+
+    def test_outros_eventos_ficam_sem_selo(self):
+        evento = _evento("Objeto em transferência - por favor aguarde", codigo="RO", tipo="01")
+        self.assertNotIn('class="badge', consulta_correios.formatar_evento_html(evento, selo_cabecalho="Em trânsito"))
 
 
 class TestSeloDoEventoNoRelatorio(unittest.TestCase):

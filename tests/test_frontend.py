@@ -182,8 +182,19 @@ def test_regras_duplicadas_removidas_do_celular():
 
 def test_demo_gera_placeholders_e_estrutura_do_painel():
     """O demo tem a mesma estrutura de controles do painel e os atributos de placeholder."""
+    import contextlib
+    import io
+    import sys
+    import tempfile
+
     raiz = Path(__file__).resolve().parent.parent
-    demo_py = (raiz / "Arquivos" / "demo_data.py").read_text(encoding="utf-8")
+    sys.path.insert(0, str(raiz / "Arquivos"))
+    from demo_data import gerar_dados_demonstracao
+
+    # A demo passa pelo mesmo `processar` do painel: confere o HTML gerado, não o código-fonte
+    with tempfile.TemporaryDirectory() as pasta, contextlib.redirect_stdout(io.StringIO()):
+        caminhos = gerar_dados_demonstracao(pasta)
+        demo_py = Path(caminhos["relatorio"]).read_text(encoding="utf-8")
     dash_js = (raiz / "web" / "js" / "dashboard.js").read_text(encoding="utf-8")
 
     assert 'data-placeholder-curto="Pedido, cliente ou rastreio"' in demo_py

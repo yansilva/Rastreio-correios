@@ -38,7 +38,8 @@ def _pedido(servicos, numero="1001"):
 
 def _renderizar(pedidos):
     generator = FreteReportGenerator(config=FreteConfig(cep_origem="05617010"))
-    with patch("builtins.open", mock_open()) as arquivo:
+    # Gravação atômica (.tmp + os.replace): com open simulado, não há .tmp para renomear
+    with patch("builtins.open", mock_open()) as arquivo, patch("os.replace"):
         generator.gerar_html(pedidos)
         return "".join(c.args[0] for c in arquivo().write.call_args_list[:1] if c.args)
 

@@ -2,7 +2,6 @@
 import csv
 import logging
 import os
-from datetime import datetime, timedelta
 
 from .client import TinyClient
 from .config import TinyConfig
@@ -24,19 +23,6 @@ class TinyOrderService:
         if self._client is None:
             self._client = TinyClient(config=self.config)
         return self._client
-
-    def buscar_pedidos_recentes(self, dias_atras: int | None = None) -> list[PedidoTiny]:
-        """Busca os pedidos expedidos no intervalo de dias informado (padrão 60 dias)."""
-        dias = dias_atras if dias_atras is not None else self.config.dias_atras_padrao
-        data_final = datetime.now().strftime("%d/%m/%Y")
-        data_inicial = (datetime.now() - timedelta(days=dias)).strftime("%d/%m/%Y")
-
-        logger.info("Buscando pedidos no período de %s até %s (%d dias)...", data_inicial, data_final, dias)
-        pedidos_brutos = self.client.pesquisar_todos_pedidos(data_inicial, data_final)
-
-        pedidos_convertidos = [PedidoTiny.de_dicionario(p) for p in pedidos_brutos]
-        logger.info("Total de pedidos convertidos para PedidoTiny: %d", len(pedidos_convertidos))
-        return pedidos_convertidos
 
     @staticmethod
     def filtrar_pedidos_para_rastreio(pedidos: list[PedidoTiny]) -> list[PedidoTiny]:
@@ -90,22 +76,3 @@ class TinyOrderService:
 
         logger.info("Arquivo CSV gerado com sucesso em '%s' com %d registros.", caminho_saida, len(pedidos_validos))
         return caminho_saida, len(pedidos_validos)
-
-    def executar_fluxo_extracao(self, caminho_saida: str | None = None) -> bool:
-        """Executa o fluxo completo de busca, filtragem e exportação."""
-        try:
-            pedidos = self.buscar_pedidos_recentes()
-            if not pedidos:
-                logger.warning("Nenhum pedido retornado pelo Tiny no período.")
-                print("Nenhum pedido encontrado no período.")
-                return False
-
-            csv_file, total = self.exportar_csv(pedidos, caminho_saida=caminho_saida)
-            msg = f"Sucesso! Arquivo '{csv_file}' gerado com {total} rastreios encontrados."
-            logger.info(msg)
-            print(msg)
-            return True
-        except Exception as exc:
-            logger.error("Erro no processamento de extração do Tiny: %s", exc)
-            print(f"Ocorreu um erro no Tiny: {exc}")
-            return False

@@ -17,17 +17,10 @@ if _dir_atual not in sys.path:
 
 from tiny import PedidoTiny, TinyAuthError, TinyClient, TinyConfig, TinyOrderService
 
-# Variáveis globais para compatibilidade retroativa com código legado
-_config = TinyConfig()
-TOKEN = _config.token
-URL_PESQUISA = _config.url_pesquisa
-FORMATO = _config.formato
-DIAS_ATRAS = _config.dias_atras_padrao
-
 
 def buscar_pedidos() -> list[dict[str, Any]]:
     """
-    Busca pedidos brutos no Tiny ERP no período dos últimos DIAS_ATRAS.
+    Busca pedidos brutos no Tiny ERP no período dos últimos `dias_atras_padrao` dias (TinyConfig).
     
     Retorna a lista de dicionários no formato original {'pedido': {...}}.
     """

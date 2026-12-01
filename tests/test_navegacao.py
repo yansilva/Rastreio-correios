@@ -134,7 +134,7 @@ class TestPaginasGeradasComOMesmoMenu(unittest.TestCase):
             "numero": "1001", "situacao": "Aberto", "nome_cliente": "Teste", "valor": 150.0,
             "cep_destino": "01001000", "destino_label": "São Paulo/SP", "servicos": {},
         }
-        with patch("builtins.open", mock_open()) as arquivo:
+        with patch("builtins.open", mock_open()) as arquivo, patch("os.replace"):
             generator.gerar_html([pedido])
             html = "".join(c.args[0] for c in arquivo().write.call_args_list if c.args)
         self._verificar(html, "frete")

@@ -9,6 +9,7 @@ import time
 from datetime import datetime, timedelta
 from html import escape
 
+from correios.cache import gravar_texto
 from correios.historico_entregas import _inicio_semana, dias_ate_entrega, entregas_da_semana, resumo
 from correios.icons import ICON_SPRITE
 from correios.navegacao import ferramentas_html, nav_html
@@ -202,6 +203,5 @@ def gerar_pagina_entregues(
 ) -> str:
     """Grava `entregues_semana.html` na pasta `destino` e devolve o caminho do arquivo."""
     caminho = os.path.join(destino, ARQUIVO_ENTREGUES)
-    with open(caminho, mode="w", encoding="utf-8") as f:
-        f.write(montar_html_entregues(historico, agora, dados_em=dados_em, atrasados=atrasados))
+    gravar_texto(caminho, montar_html_entregues(historico, agora, dados_em=dados_em, atrasados=atrasados))
     return caminho
