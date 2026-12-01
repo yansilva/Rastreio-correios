@@ -7,6 +7,7 @@ O visual segue o DESIGN.md (tokens, rampa de fontes, ícones SVG do sprite) e
 mantém compatibilidade com o painel e alert_frete.js.
 """
 import html
+import json
 import logging
 import os
 import time
@@ -188,7 +189,7 @@ class FreteReportGenerator:
                 info = servicos_pedido.get(cod, {"disponivel": False})
 
                 if info["disponivel"]:
-                    preco_display = info.get("preco_fmt") or "—"
+                    preco_display = html.escape(str(info.get("preco_fmt") or "—"))
                     prazo_display = _fmt_prazo(info.get("prazo"))
                     prazo_html = "" if sem_prazo_no_lote else (
                         f'<div class="servico-prazo">{icone("clock")} {prazo_display}</div>'
@@ -237,18 +238,24 @@ class FreteReportGenerator:
                 quote=True,
             )
             situacao = pedido.get('situacao', '')
-            badge_html = f'<span class="pedido-badge">{situacao}</span>' if situacao != situacao_comum else ""
+            # Pedido, cliente, cidade, situação e CEP vêm do Tiny: tudo que entra no HTML sai escapado
+            numero_esc = html.escape(str(pedido['numero']), quote=True)
+            situacao_esc = html.escape(str(situacao), quote=True)
+            cliente_esc = html.escape(str(pedido.get('nome_cliente', '—')), quote=True)
+            destino_esc = html.escape(str(pedido.get('destino_label', '—')), quote=True)
+            cep_esc = html.escape(cep_fmt, quote=True)
+            badge_html = f'<span class="pedido-badge">{situacao_esc}</span>' if situacao != situacao_comum else ""
 
             cards_html += f"""
-        <div class="pedido-card" id="pedido-{html.escape(str(pedido['numero']), quote=True)}" tabindex="-1" data-pedido="{pedido['numero']}" data-busca="{texto_busca}" data-valor="{valor_float}" data-menor="{menor_attr}" data-longo="{1 if prazo_longo else 0}">
+        <div class="pedido-card" id="pedido-{numero_esc}" tabindex="-1" data-pedido="{numero_esc}" data-busca="{texto_busca}" data-valor="{valor_float}" data-menor="{menor_attr}" data-longo="{1 if prazo_longo else 0}">
             <div class="pedido-header">
                 <div class="pedido-left">
-                    <span class="pedido-linha"><span class="pedido-numero">Pedido #{pedido['numero']}</span> <span class="pedido-valor">{valor_fmt}</span></span>
-                    <span class="pedido-cliente">{pedido.get('nome_cliente', '—')}</span>
+                    <span class="pedido-linha"><span class="pedido-numero">Pedido #{numero_esc}</span> <span class="pedido-valor">{valor_fmt}</span></span>
+                    <span class="pedido-cliente">{cliente_esc}</span>
                 </div>
                 <div class="pedido-right">
                     {badge_html}
-                    <span class="pedido-destino">{icone("map-pin")} {pedido.get('destino_label', '—')} · CEP <span class="cep">{cep_fmt}</span></span>
+                    <span class="pedido-destino">{icone("map-pin")} {destino_esc} · CEP <span class="cep">{cep_esc}</span></span>
                 </div>
             </div>
             {grid_html}{nota_html}
@@ -1155,7 +1162,8 @@ class FreteReportGenerator:
         O modal segue o DESIGN.md (tokens, ícone SVG de traço fino, tema claro/escuro)
         e é injetado por JS em qualquer página, por isso carrega seus próprios estilos.
         """
-        js_content = _ALERT_JS_TEMPLATE.replace("__PEDIDOS__", str(pedidos_com_prazo_longo))
+        # json.dumps: lista JS válida, com aspas e barras dos números de pedido escapadas
+        js_content = _ALERT_JS_TEMPLATE.replace("__PEDIDOS__", json.dumps(pedidos_com_prazo_longo))
 
         caminho_js = os.path.join(pasta_projeto, "alert_frete.js")
         with open(caminho_js, mode='w', encoding='utf-8') as f:

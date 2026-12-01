@@ -168,43 +168,73 @@ async function atualizarDados() {
         addLog('>> Conectando ao servidor para sincronização...');
 
         const baseUrl = getBaseUrl();
-        const response = await fetch(`${baseUrl}/atualizar`, { method: 'POST' });
+        // O streaming de logs abre ANTES do POST: mensagens de uma falha muito rápida não se perdem.
+        // Se o POST não voltar 200 (429, erro ou servidor offline), a conexão é fechada logo abaixo.
+        if (eventSource) {
+            eventSource.close();
+        }
+        const fonte = new EventSource(`${baseUrl}/logs`);
+        eventSource = fonte;
 
-        if (response.status === 200) {
-            // Conecta ao streaming de logs via Server-Sent Events (SSE)
-            if (eventSource) {
-                eventSource.close();
-            }
+        fonte.onmessage = function (event) {
+            if (!event.data || event.data === ': keep-alive') return;
 
-            eventSource = new EventSource(`${baseUrl}/logs`);
+            addLog(event.data);
 
-            eventSource.onmessage = function (event) {
-                if (!event.data || event.data === ': keep-alive') return;
-
-                addLog(event.data);
-
-                if (event.data.includes('✅ PROCESSO FINALIZADO')) {
-                    eventSource.close();
-                    showToast('Atualização concluída com sucesso!', 'var(--color-success)');
-                    setTimeout(() => {
-                        const targetUrl = window.location.pathname + '?updated=true';
-                        window.location.href = targetUrl;
-                    }, 1800);
-                }
-            };
-
-            // Se o streaming cair antes do fim, libera o botão: sem isso ele ficava desabilitado para sempre
-            eventSource.onerror = function () {
-                if (eventSource) {
-                    eventSource.close();
-                }
-                addLog('[ERRO] Conexão com o servidor perdida antes do fim da atualização.');
-                showToast('❌ Conexão de logs interrompida. Tente atualizar novamente.', 'var(--color-danger)', null, 'erro');
+            if (event.data.includes('✅ PROCESSO FINALIZADO')) {
+                fonte.close();
+                showToast('Atualização concluída com sucesso!', 'var(--color-success)');
+                setTimeout(() => {
+                    const targetUrl = window.location.pathname + '?updated=true';
+                    window.location.href = targetUrl;
+                }, 1800);
+            } else if (event.data.startsWith('❌ [ERRO] Erro na atualização')) {
+                // O servidor não manda mais nada depois do erro: fecha a conexão e libera o botão (o terminal fica com as linhas de erro)
+                fonte.close();
+                showToast('❌ A consulta falhou. O motivo está no terminal acima.', 'var(--color-danger)', null, 'erro');
                 desativarBotaoConsulta(false);
                 if (spinner) spinner.style.display = 'none';
                 ajustarBotaoConsulta(false);
-            };
+            }
+        };
+
+        // Se o streaming cair antes do fim, libera o botão: sem isso ele ficava desabilitado para sempre
+        fonte.onerror = function () {
+            fonte.close();
+            addLog('[ERRO] Conexão com o servidor perdida antes do fim da atualização.');
+            showToast('❌ Conexão de logs interrompida. Tente atualizar novamente.', 'var(--color-danger)', null, 'erro');
+            desativarBotaoConsulta(false);
+            if (spinner) spinner.style.display = 'none';
+            ajustarBotaoConsulta(false);
+        };
+
+        // Espera a inscrição no servidor (onopen), no máximo ~3 s: o POST não pode chegar antes do GET /logs, senão um erro
+        // de milissegundos se perde. Estourou o limite? Segue com o POST, como antes.
+        let esperaAbrir = null;
+        let caiuAntes = false;
+        await new Promise(resolver => {
+            esperaAbrir = setTimeout(resolver, 3000);
+            fonte.onopen = resolver;
+            const erroOriginal = fonte.onerror;
+            fonte.onerror = function () { caiuAntes = true; erroOriginal(); resolver(); };
+        });
+        clearTimeout(esperaAbrir);
+        fonte.onopen = null;
+        // A conexão caiu antes de abrir: o onerror já liberou o botão, então não dispara a consulta
+        if (caiuAntes) return;
+
+        let response;
+        try {
+            response = await fetch(`${baseUrl}/atualizar`, { method: 'POST' });
+        } catch (erroRede) {
+            fonte.close();
+            throw erroRede;
+        }
+
+        if (response.status === 200) {
+            // Segue com o EventSource que já está aberto
         } else if (response.status === 429) {
+            fonte.close();
             let remaining = 0;
             try {
                 const data = await response.json();
@@ -221,6 +251,7 @@ async function atualizarDados() {
             ajustarBotaoConsulta(false);
             iniciarEsperaConsulta(remaining);
         } else {
+            fonte.close();
             showToast('❌ Erro na resposta do servidor.', 'var(--color-danger)', null, 'erro');
             desativarBotaoConsulta(false);
             if (spinner) spinner.style.display = 'none';

@@ -64,6 +64,13 @@ URL_RASTREIO = _config.url_rastreio
 CSV_ENTRADA = "rastreios_tiny.csv"
 CACHE_ARQUIVO = "rastreios_cache.json"
 RELATORIO_HTML = "relatorio_rastreio.html"
+
+# Lista sem nenhum pedido (CSV só com o cabeçalho): o #noResults do dashboard.js só aparece com filtro
+LISTA_VAZIA_HTML = """<div class="empty-state">
+                <div class="emoji"><svg class="icon icon-check-circle" aria-hidden="true" focusable="false"><use href="#i-check-circle"></use></svg></div>
+                <h2>Nenhum pedido em acompanhamento</h2>
+                <p>Os pedidos enviados do Tiny já foram entregues ou ainda não têm rastreio.</p>
+            </div>"""
 RELATORIO_ATRASADOS = "pedidos_atrasados.html"
 
 
@@ -221,9 +228,10 @@ def processar(usar_cache=False):
             for row in reader:
                 vendas.append(row)
 
+        # CSV sem pedidos (o Tiny devolveu pedidos, mas nenhum passou no filtro): as páginas são regravadas
+        # com zero cartões, para o painel não ficar com os pedidos antigos
         if not vendas:
-            print("Nenhum registro encontrado no CSV de entrada.")
-            return
+            print("Nenhum registro encontrado no CSV de entrada: as páginas serão regravadas sem pedidos.")
 
         print(f"\nConsultando {len(vendas)} objetos...")
 
@@ -584,7 +592,7 @@ def processar(usar_cache=False):
             iso_dados=momento_dados.isoformat(timespec="seconds"),
             hora_dados=data_dados[11:16],
             dashboard=dashboard_html,
-            content="".join(orders_html),
+            content="".join(orders_html) or LISTA_VAZIA_HTML,
             nav_painel=nav_html("painel", len(atrasados_data)),
             ferramentas=ferramentas_html(True),
             versao_cache=_versao_assets(),
