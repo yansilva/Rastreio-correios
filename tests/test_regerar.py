@@ -859,6 +859,49 @@ class TestUpdateManagerRegenerate(unittest.TestCase):
         self.assertEqual(mensagem, "sem cache")
         self.assertFalse(manager._is_updating)
 
+    def test_erro_inesperado_devolve_mensagem_generica_e_guarda_o_detalhe_no_terminal(self):
+        def falha():
+            raise ValueError("detalhe interno C:\\Users\\yansa\\segredo.csv")
+
+        manager = UpdateManager(self.config, self.log_queue, runner_fn=lambda: None, regenerator_fn=falha)
+        sucesso, mensagem = manager.regenerate()
+        self.assertFalse(sucesso)
+        self.assertEqual(mensagem, "Não foi possível regerar a página; o motivo está no terminal.")
+        self.assertNotIn("segredo", mensagem)
+        mensagens_do_terminal = []
+        fila = self.log_queue.inscrever()
+        manager.regenerate()
+        while not fila.empty():
+            mensagens_do_terminal.append(fila.get())
+        self.assertTrue(any("segredo.csv" in m for m in mensagens_do_terminal))
+
+    def test_uma_regeneracao_a_cada_5_segundos(self):
+        agora = [1000.0]
+        chamadas = []
+        manager = UpdateManager(
+            self.config, self.log_queue, runner_fn=lambda: None, regenerator_fn=lambda: chamadas.append(1),
+            relogio=lambda: agora[0],
+        )
+        self.assertEqual(manager.remaining_regenerate(), 0)
+        self.assertTrue(manager.regenerate()[0])
+        self.assertEqual(manager.remaining_regenerate(), 5)
+        agora[0] += 2.5
+        self.assertEqual(manager.remaining_regenerate(), 3)
+        agora[0] += 2.5
+        self.assertEqual(manager.remaining_regenerate(), 0)
+        self.assertTrue(manager.regenerate()[0])
+        self.assertEqual(chamadas, [1, 1])
+
+    def test_falha_tambem_conta_no_intervalo(self):
+        def falha():
+            raise RuntimeError("sem cache")
+
+        manager = UpdateManager(
+            self.config, self.log_queue, runner_fn=lambda: None, regenerator_fn=falha, relogio=lambda: 1000.0
+        )
+        manager.regenerate()
+        self.assertEqual(manager.remaining_regenerate(), 5)
+
     def test_nao_roda_durante_atualizacao(self):
         manager = UpdateManager(
             self.config, self.log_queue, runner_fn=lambda: None, regenerator_fn=lambda: self.fail("não deveria rodar")
@@ -934,6 +977,37 @@ class TestRotaRegerar(unittest.TestCase):
         saida = handler.wfile.getvalue().decode("utf-8")
         self.assertIn("HTTP/1.0 409", saida)
         self.assertIn("não há dados em cache", saida)
+
+    def test_post_regerar_repetido_em_menos_de_5_segundos_devolve_429_com_remaining(self):
+        chamadas = []
+        RastreioRequestHandler.update_manager = UpdateManager(
+            self.config, self.log_queue, runner_fn=lambda: None, regenerator_fn=lambda: chamadas.append(1)
+        )
+        primeiro = DummyHandler("POST", "/regerar")
+        primeiro.do_POST()
+        self.assertIn("HTTP/1.0 200", primeiro.wfile.getvalue().decode("utf-8"))
+
+        segundo = DummyHandler("POST", "/regerar")
+        segundo.do_POST()
+        saida = segundo.wfile.getvalue().decode("utf-8")
+        self.assertIn("HTTP/1.0 429", saida)
+        self.assertRegex(saida, r'"remaining": [1-5]\b')
+        self.assertIn("erro", saida)
+        self.assertEqual(chamadas, [1])
+
+    def test_post_regerar_erro_inesperado_nao_vaza_o_detalhe_ao_navegador(self):
+        def falha():
+            raise ValueError("detalhe interno C:\\Users\\yansa\\segredo.csv")
+
+        RastreioRequestHandler.update_manager = UpdateManager(
+            self.config, self.log_queue, runner_fn=lambda: None, regenerator_fn=falha
+        )
+        handler = DummyHandler("POST", "/regerar")
+        handler.do_POST()
+        saida = handler.wfile.getvalue().decode("utf-8")
+        self.assertIn("HTTP/1.0 409", saida)
+        self.assertIn("Não foi possível regerar a página; o motivo está no terminal.", saida)
+        self.assertNotIn("segredo", saida)
 
     def test_post_regerar_sem_host_recusado_com_403(self):
         chamou = []

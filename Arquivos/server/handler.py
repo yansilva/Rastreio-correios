@@ -20,8 +20,27 @@ class RastreioRequestHandler(http.server.SimpleHTTPRequestHandler):
     log_queue: ServerLogQueue = ServerLogQueue()
     update_manager: UpdateManager | None = None
 
+    # Cabeçalhos de segurança de toda resposta. Script só do próprio site (nenhuma página tem script inline);
+    # 'unsafe-inline' só em estilo: o alert_frete.js injeta um <style> e há atributos style= no painel.
+    CABECALHOS_DE_SEGURANCA = (
+        ("X-Content-Type-Options", "nosniff"),
+        ("X-Frame-Options", "DENY"),
+        ("Referrer-Policy", "same-origin"),
+        (
+            "Content-Security-Policy",
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; "
+            "object-src 'none'; base-uri 'self'; form-action 'self'",
+        ),
+    )
+
     def end_headers(self) -> None:
-        """Não envia CORS: o painel é same-origin, nenhum outro site pode ler respostas."""
+        """Não envia CORS: o painel é same-origin, nenhum outro site pode ler respostas.
+
+        Manda os cabeçalhos de segurança em toda resposta (impede que outro site embuta o painel num frame).
+        """
+        for nome, valor in self.CABECALHOS_DE_SEGURANCA:
+            self.send_header(nome, valor)
         super().end_headers()
 
     def _recusar_ip_externo(self) -> bool:
@@ -188,6 +207,13 @@ class RastreioRequestHandler(http.server.SimpleHTTPRequestHandler):
         """Regera o relatório a partir do cache em disco, sem consultar as APIs."""
         if not self.update_manager:
             self._send_json_response({"sucesso": False, "erro": "UpdateManager inativo"}, status=500)
+            return
+
+        rem = self.update_manager.remaining_regenerate()
+        if rem > 0:
+            self._send_json_response(
+                {"sucesso": False, "remaining": rem, "erro": f"Aguarde {rem} s para regerar de novo."}, status=429
+            )
             return
 
         sucesso, mensagem = self.update_manager.regenerate()

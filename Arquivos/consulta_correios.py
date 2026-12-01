@@ -163,6 +163,189 @@ def _versao_assets() -> int:
     )
 
 
+def montar_dashboard(
+    *, atrasados: int, retiradas: int, avisos: int, nao_enviados: int, em_transito: int, entregues: int, devolvidos: int
+) -> str:
+    """Faixa de ação e cartões de resumo do painel."""
+    return f"""
+        {faixa_acao(atrasados, retiradas, avisos)}
+        <div class="dashboard">
+            <div class="dash-card{zero(nao_enviados)}">
+                <div class="dash-icon dash-icon-slate"><svg class="icon icon-inbox" aria-hidden="true" focusable="false"><use href="#i-inbox"></use></svg></div>
+                <div class="dash-info">
+                    <span class="dash-number dash-number-slate">{nao_enviados}</span>
+                    <span class="dash-label">Não enviados</span>
+                </div>
+            </div>
+            <div class="dash-card{zero(em_transito)}">
+                <div class="dash-icon dash-icon-blue"><svg class="icon icon-truck" aria-hidden="true" focusable="false"><use href="#i-truck"></use></svg></div>
+                <div class="dash-info">
+                    <span class="dash-number dash-number-blue">{em_transito}</span>
+                    <span class="dash-label">Em trânsito</span>
+                </div>
+            </div>
+            <div class="dash-card{zero(entregues)}">
+                <div class="dash-icon dash-icon-green"><svg class="icon icon-check-circle" aria-hidden="true" focusable="false"><use href="#i-check-circle"></use></svg></div>
+                <div class="dash-info">
+                    <span class="dash-number dash-number-green">{entregues}</span>
+                    <span class="dash-label">Entregues hoje</span>
+                </div>
+            </div>
+
+            <div class="dash-card{zero(devolvidos)}">
+                <div class="dash-icon dash-icon-purple"><svg class="icon icon-undo" aria-hidden="true" focusable="false"><use href="#i-undo"></use></svg></div>
+                <div class="dash-info">
+                    <span class="dash-number dash-number-purple">{devolvidos}</span>
+                    <span class="dash-label">Devolvidos</span>
+                </div>
+            </div>
+        </div>
+        """
+
+
+def _linha_de_atrasado(item: dict, tem_cliente: bool, tem_status: bool) -> str:
+    """Linha da tabela de atrasados. Tudo que vem do Tiny e dos Correios sai escapado."""
+    dias = item["dias_transito"]
+    # A cor de urgência vai no badge de dias; o rótulo (Crítico, Alto, Atenção) fica no próprio texto
+    urgencia_class, urgencia_rotulo = urgencia_atraso(dias)
+
+    status_label = {
+        "em_transito": "Em trânsito",
+        "devolvido": "Devolvido",
+        "saiu_para_entrega": "Saiu para entrega",
+    }.get(item["status"], item["status"])
+    td_cliente = f'<td data-label="Cliente">{escape(item.get("cliente", ""))}</td>' if tem_cliente else ""
+    td_status = f'<td data-label="Status" class="col-secundaria">{escape(status_label)}</td>' if tem_status else ""
+    evento_completo = escape(str(item["ultimo_evento"]), quote=True)
+
+    # Mesmo contrato do cartão: data-aviso="1" na linha e .order-aviso-texto na célula do evento
+    attr_aviso = ' data-aviso="1"' if item.get("aviso") else ""
+    aviso_html = f'<span class="order-aviso-texto">{escape(item["aviso"])}</span>' if item.get("aviso") else ""
+    return f"""
+            <tr class="{urgencia_class}"{attr_aviso}>
+                <td data-label="Pedido"><strong>#{escape(str(item["pedido"]))}</strong></td>
+                {td_cliente}
+                <td data-label="Rastreio"><code>{escape(str(item["rastreio"]))}</code></td>
+                <td data-label="Postagem" class="col-secundaria">{escape(str(item["data_postagem"]))}</td>
+                <td data-label="Dias"><span class="dias-badge {urgencia_class}">{dias} dias · {urgencia_rotulo}</span></td>
+                <td data-label="Último Evento" class="col-secundaria" title="{evento_completo}"><span class="evento-texto">{escape(str(item["ultimo_evento"]))}</span>{aviso_html}</td>
+                <td data-label="Local" class="col-secundaria">{escape(str(item["ultimo_local"]))}</td>
+                {td_status}
+                <td data-label="Ações"><button type="button" class="btn-copy" data-copy="{escape(str(item["rastreio"]), quote=True)}" aria-label="Copiar código de rastreio {escape(str(item["rastreio"]), quote=True)}">Copiar rastreio</button></td>
+            </tr>
+            """
+
+
+def montar_pagina_atrasados(atrasados_data: list[dict], momento_dados: datetime) -> str:
+    """Página de pedidos atrasados (já ordenados do mais atrasado ao menos): resumo por urgência e tabela."""
+    # "Dados de" mostra a hora dos dados consultados, a mesma do painel (não a hora desta geração)
+    data_curta_atrasados = momento_dados.strftime("%d/%m %H:%M")
+    total_atrasados = len(atrasados_data)
+
+    # Calcula contagens por urgência
+    niveis = [urgencia_atraso(x["dias_transito"])[1] for x in atrasados_data]
+    criticos = niveis.count("Crítico")
+    altos = niveis.count("Alto")
+    atencao = niveis.count("Atenção")
+
+    # A coluna Cliente só aparece quando o CSV do Tiny trouxe o nome (campo novo, vazio em CSVs antigos)
+    tem_cliente = any(x.get("cliente") for x in atrasados_data)
+    th_cliente = '<th scope="col">Cliente</th>' if tem_cliente else ""
+    # A coluna Status só aparece quando há mistura de status (hoje todos são "Em trânsito")
+    tem_status = len({x["status"] for x in atrasados_data}) > 1
+    th_status = '<th scope="col" class="col-secundaria">Status</th>' if tem_status else ""
+    rows_html = "".join(_linha_de_atrasado(item, tem_cliente, tem_status) for item in atrasados_data)
+
+    if total_atrasados > 0:
+        tabela_conteudo = f"""
+        <div class="table-wrapper">
+            <table>
+                <caption class="sr-only">Pedidos com mais de 3 dias em trânsito</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Pedido</th>
+                        {th_cliente}
+                        <th scope="col">Rastreio</th>
+                        <th scope="col" class="col-secundaria">Postagem</th>
+                        <th scope="col">Dias</th>
+                        <th scope="col" class="col-secundaria">Último Evento</th>
+                        <th scope="col" class="col-secundaria">Local</th>
+                        {th_status}
+                        <th scope="col">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {rows_html}
+                </tbody>
+            </table>
+        </div>"""
+    else:
+        tabela_conteudo = """
+        <div class="table-wrapper">
+            <div class="empty-state">
+                <div class="emoji"><svg class="icon icon-check-circle" aria-hidden="true" focusable="false"><use href="#i-check-circle"></use></svg></div>
+                <h2>Nada atrasado</h2>
+                <p>Todos os pedidos estão dentro do prazo de 3 dias.</p>
+                <a href="relatorio_rastreio.html" class="btn-link">Ver o painel</a>
+            </div>
+        </div>"""
+
+    # Sem atrasos não há o que somar: só a mensagem calma, sem quatro zeros
+    resumo_html = ""
+    if total_atrasados > 0:
+        resumo_html = f"""<div class="summary">
+            <div class="summary-card{zero(total_atrasados)}">
+                <div class="summary-number num-total">{total_atrasados}</div>
+                <div class="summary-label">Total atrasados</div>
+            </div>
+            <div class="summary-card{zero(criticos)}">
+                <div class="summary-number num-critico">{criticos}</div>
+                <div class="summary-label">Crítico (7+ dias)</div>
+            </div>
+            <div class="summary-card{zero(altos)}">
+                <div class="summary-number num-alto">{altos}</div>
+                <div class="summary-label">Alto (5-6 dias)</div>
+            </div>
+            <div class="summary-card{zero(atencao)}">
+                <div class="summary-number num-atencao">{atencao}</div>
+                <div class="summary-label">Atenção (4 dias)</div>
+            </div>
+        </div>"""
+
+    return f"""<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pedidos Atrasados — Mais de 3 Dias</title>
+    <link rel="stylesheet" href="web/css/main.css?v={int(time.time())}">
+    <link rel="stylesheet" href="web/css/components.css?v={int(time.time())}">
+</head>
+<body>
+    {ICON_SPRITE}
+    <a class="skip-link" href="#conteudo">Pular para os pedidos</a>
+    <div class="container">
+        <header>
+            <div class="header-main">
+                <h1><svg class="icon icon-clock" aria-hidden="true" focusable="false"><use href="#i-clock"></use></svg> Pedidos Atrasados</h1>
+                <div class="meta">Pedidos com mais de 3 dias em trânsito · Dados de {data_curta_atrasados}</div>
+            </div>
+        </header>
+        {nav_html('atrasados', total_atrasados)}
+{ferramentas_html(False)}
+
+        <main id="conteudo" tabindex="-1">
+        {resumo_html}
+        {tabela_conteudo}
+        </main>
+    </div>
+
+    <script src="web/js/app.js?v={int(time.time())}"></script>
+    <script src="alert_frete.js?v={int(time.time())}"></script>
+</body>
+</html>"""
+
+
 def processar(usar_cache=False, pasta_dados=None, pasta_saida=None):
     """Gera os relatórios HTML. Com `usar_cache=True` reaproveita o último retorno dos Correios, sem rede.
 
@@ -544,40 +727,15 @@ def processar(usar_cache=False, pasta_dados=None, pasta_saida=None):
         print(f"\nRelatório gerado. Entregues: {entregues_count} | Devolvidos: {devolvidos_count}")
 
         # Monta o dashboard de resumo
-        dashboard_html = f"""
-        {faixa_acao(len(atrasados_data), retiradas_count, avisos_count)}
-        <div class="dashboard">
-            <div class="dash-card{zero(nao_enviados_count)}">
-                <div class="dash-icon dash-icon-slate"><svg class="icon icon-inbox" aria-hidden="true" focusable="false"><use href="#i-inbox"></use></svg></div>
-                <div class="dash-info">
-                    <span class="dash-number dash-number-slate">{nao_enviados_count}</span>
-                    <span class="dash-label">Não enviados</span>
-                </div>
-            </div>
-            <div class="dash-card{zero(em_transito_count)}">
-                <div class="dash-icon dash-icon-blue"><svg class="icon icon-truck" aria-hidden="true" focusable="false"><use href="#i-truck"></use></svg></div>
-                <div class="dash-info">
-                    <span class="dash-number dash-number-blue">{em_transito_count}</span>
-                    <span class="dash-label">Em trânsito</span>
-                </div>
-            </div>
-            <div class="dash-card{zero(entregues_count)}">
-                <div class="dash-icon dash-icon-green"><svg class="icon icon-check-circle" aria-hidden="true" focusable="false"><use href="#i-check-circle"></use></svg></div>
-                <div class="dash-info">
-                    <span class="dash-number dash-number-green">{entregues_count}</span>
-                    <span class="dash-label">Entregues hoje</span>
-                </div>
-            </div>
-
-            <div class="dash-card{zero(devolvidos_count)}">
-                <div class="dash-icon dash-icon-purple"><svg class="icon icon-undo" aria-hidden="true" focusable="false"><use href="#i-undo"></use></svg></div>
-                <div class="dash-info">
-                    <span class="dash-number dash-number-purple">{devolvidos_count}</span>
-                    <span class="dash-label">Devolvidos</span>
-                </div>
-            </div>
-        </div>
-        """
+        dashboard_html = montar_dashboard(
+            atrasados=len(atrasados_data),
+            retiradas=retiradas_count,
+            avisos=avisos_count,
+            nao_enviados=nao_enviados_count,
+            em_transito=em_transito_count,
+            entregues=entregues_count,
+            devolvidos=devolvidos_count,
+        )
 
         final_html = html_template.format(
             icon_sprite=ICON_SPRITE,
@@ -606,151 +764,13 @@ def processar(usar_cache=False, pasta_dados=None, pasta_saida=None):
         # ===== GERA PÁGINA DE PEDIDOS ATRASADOS =====
         atrasados_data.sort(key=lambda x: x["dias_transito"], reverse=True)
 
-        # "Dados de" mostra a hora dos dados consultados, a mesma do painel (não a hora desta geração)
-        data_curta_atrasados = momento_dados.strftime("%d/%m %H:%M")
         total_atrasados = len(atrasados_data)
         # A página de Frete mostra o mesmo número na aba Atrasados
         # Pasta lida no momento da chamada (como o cache), para os testes poderem desviar a gravação
         salvar_contagem_atrasados(pasta_dados, total_atrasados)
 
-        # Calcula contagens por urgência
-        niveis = [urgencia_atraso(x["dias_transito"])[1] for x in atrasados_data]
-        criticos = niveis.count("Crítico")
-        altos = niveis.count("Alto")
-        atencao = niveis.count("Atenção")
-
-        # A coluna Cliente só aparece quando o CSV do Tiny trouxe o nome (campo novo, vazio em CSVs antigos)
-        tem_cliente = any(x.get("cliente") for x in atrasados_data)
-        th_cliente = '<th scope="col">Cliente</th>' if tem_cliente else ""
-        # A coluna Status só aparece quando há mistura de status (hoje todos são "Em trânsito")
-        tem_status = len({x["status"] for x in atrasados_data}) > 1
-        th_status = '<th scope="col" class="col-secundaria">Status</th>' if tem_status else ""
-        rows_html = ""
-        for item in atrasados_data:
-            dias = item["dias_transito"]
-            # A cor de urgência vai no badge de dias; o rótulo (Crítico, Alto, Atenção) fica no próprio texto
-            urgencia_class, urgencia_rotulo = urgencia_atraso(dias)
-
-            status_label = {
-                "em_transito": "Em trânsito",
-                "devolvido": "Devolvido",
-                "saiu_para_entrega": "Saiu para entrega",
-            }.get(item["status"], item["status"])
-            td_cliente = f'<td data-label="Cliente">{escape(item.get("cliente", ""))}</td>' if tem_cliente else ""
-            td_status = f'<td data-label="Status" class="col-secundaria">{escape(status_label)}</td>' if tem_status else ""
-            evento_completo = escape(str(item["ultimo_evento"]), quote=True)
-
-            # Pedido, rastreio, datas e locais vêm do Tiny e dos Correios: todos saem escapados
-            # Mesmo contrato do cartão: data-aviso="1" na linha e .order-aviso-texto na célula do evento
-            attr_aviso = ' data-aviso="1"' if item.get("aviso") else ""
-            aviso_html = (
-                f'<span class="order-aviso-texto">{escape(item["aviso"])}</span>' if item.get("aviso") else ""
-            )
-            rows_html += f"""
-            <tr class="{urgencia_class}"{attr_aviso}>
-                <td data-label="Pedido"><strong>#{escape(str(item["pedido"]))}</strong></td>
-                {td_cliente}
-                <td data-label="Rastreio"><code>{escape(str(item["rastreio"]))}</code></td>
-                <td data-label="Postagem" class="col-secundaria">{escape(str(item["data_postagem"]))}</td>
-                <td data-label="Dias"><span class="dias-badge {urgencia_class}">{dias} dias · {urgencia_rotulo}</span></td>
-                <td data-label="Último Evento" class="col-secundaria" title="{evento_completo}"><span class="evento-texto">{escape(str(item["ultimo_evento"]))}</span>{aviso_html}</td>
-                <td data-label="Local" class="col-secundaria">{escape(str(item["ultimo_local"]))}</td>
-                {td_status}
-                <td data-label="Ações"><button type="button" class="btn-copy" data-copy="{escape(str(item["rastreio"]), quote=True)}" aria-label="Copiar código de rastreio {escape(str(item["rastreio"]), quote=True)}">Copiar rastreio</button></td>
-            </tr>
-            """
-
-        if total_atrasados > 0:
-            tabela_conteudo = f"""
-        <div class="table-wrapper">
-            <table>
-                <caption class="sr-only">Pedidos com mais de 3 dias em trânsito</caption>
-                <thead>
-                    <tr>
-                        <th scope="col">Pedido</th>
-                        {th_cliente}
-                        <th scope="col">Rastreio</th>
-                        <th scope="col" class="col-secundaria">Postagem</th>
-                        <th scope="col">Dias</th>
-                        <th scope="col" class="col-secundaria">Último Evento</th>
-                        <th scope="col" class="col-secundaria">Local</th>
-                        {th_status}
-                        <th scope="col">Ações</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {rows_html}
-                </tbody>
-            </table>
-        </div>"""
-        else:
-            tabela_conteudo = """
-        <div class="table-wrapper">
-            <div class="empty-state">
-                <div class="emoji"><svg class="icon icon-check-circle" aria-hidden="true" focusable="false"><use href="#i-check-circle"></use></svg></div>
-                <h2>Nada atrasado</h2>
-                <p>Todos os pedidos estão dentro do prazo de 3 dias.</p>
-                <a href="relatorio_rastreio.html" class="btn-link">Ver o painel</a>
-            </div>
-        </div>"""
-
-        # Sem atrasos não há o que somar: só a mensagem calma, sem quatro zeros
-        resumo_html = ""
-        if total_atrasados > 0:
-            resumo_html = f"""<div class="summary">
-            <div class="summary-card{zero(total_atrasados)}">
-                <div class="summary-number num-total">{total_atrasados}</div>
-                <div class="summary-label">Total atrasados</div>
-            </div>
-            <div class="summary-card{zero(criticos)}">
-                <div class="summary-number num-critico">{criticos}</div>
-                <div class="summary-label">Crítico (7+ dias)</div>
-            </div>
-            <div class="summary-card{zero(altos)}">
-                <div class="summary-number num-alto">{altos}</div>
-                <div class="summary-label">Alto (5-6 dias)</div>
-            </div>
-            <div class="summary-card{zero(atencao)}">
-                <div class="summary-number num-atencao">{atencao}</div>
-                <div class="summary-label">Atenção (4 dias)</div>
-            </div>
-        </div>"""
-
-        atrasados_html_page = f"""<!DOCTYPE html>
-<html lang="pt-br">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pedidos Atrasados — Mais de 3 Dias</title>
-    <link rel="stylesheet" href="web/css/main.css?v={int(time.time())}">
-    <link rel="stylesheet" href="web/css/components.css?v={int(time.time())}">
-</head>
-<body>
-    {ICON_SPRITE}
-    <a class="skip-link" href="#conteudo">Pular para os pedidos</a>
-    <div class="container">
-        <header>
-            <div class="header-main">
-                <h1><svg class="icon icon-clock" aria-hidden="true" focusable="false"><use href="#i-clock"></use></svg> Pedidos Atrasados</h1>
-                <div class="meta">Pedidos com mais de 3 dias em trânsito · Dados de {data_curta_atrasados}</div>
-            </div>
-        </header>
-        {nav_html('atrasados', total_atrasados)}
-{ferramentas_html(False)}
-
-        <main id="conteudo" tabindex="-1">
-        {resumo_html}
-        {tabela_conteudo}
-        </main>
-    </div>
-
-    <script src="web/js/app.js?v={int(time.time())}"></script>
-    <script src="alert_frete.js?v={int(time.time())}"></script>
-</body>
-</html>"""
-
         caminho_atrasados = os.path.join(pasta_projeto, RELATORIO_ATRASADOS)
-        gravar_texto(caminho_atrasados, atrasados_html_page)
+        gravar_texto(caminho_atrasados, montar_pagina_atrasados(atrasados_data, momento_dados))
 
         print(
             f"Página de atrasados salva em '{caminho_atrasados}' ({len(atrasados_data)} pedido(s) com mais de 3 dias)."

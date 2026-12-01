@@ -650,10 +650,35 @@ class TestFreteReportGenerator(unittest.TestCase):
             self.assertIn('<use href="#i-map-pin">', conteudo_escrito)
             self.assertIn('class="header-tools"', conteudo_escrito)
             self.assertNotIn("position: fixed", conteudo_escrito)
+            self.assertNotIn("position: fixed", self._css())
             for emoji in ("📦", "📅", "📍", "⚠️", "🌓", "📭"):
                 self.assertNotIn(emoji, conteudo_escrito)
-            for ident in ("aplicarFiltros", "valMin", "valMax", "filterCount", "data-valor", "busca", "data-busca"):
+            for ident in ("valMin", "valMax", "filterCount", "data-valor", "busca", "data-busca"):
                 self.assertIn(ident, conteudo_escrito)
+            # A lógica do filtro vive em web/js/frete.js, que o HTML carrega
+            self.assertIn("function aplicarFiltros", self._js())
+            self.assertIn('<script src="web/js/frete.js?v=', conteudo_escrito)
+
+    def test_pagina_sem_css_js_nem_handlers_inline(self):
+        """CSS e JS saem em arquivos de web/: nada de <style>, <script> sem src nem atributos on...= (permite CSP script-src 'self')."""
+        import re
+        html = self._renderizar({"03220": self._servico(20.0, 2)})
+        self.assertNotIn("<style", html)
+        self.assertEqual(re.findall(r"<script(?![^>]*\bsrc=)[^>]*>", html), [])
+        self.assertEqual(re.findall(r"\son[a-z]+\s*=", html), [])
+        self.assertIn('<link rel="stylesheet" href="web/css/main.css?v=', html)
+        self.assertIn('<link rel="stylesheet" href="web/css/frete.css?v=', html)
+        self.assertIn('<script src="web/js/frete.js?v=', html)
+        self.assertIn('<script src="alert_frete.js?v=', html)
+        # O JS que cria HTML (estado vazio do filtro) também não pode pôr atributos on...=
+        self.assertEqual(re.findall(r"\bon[a-z]+\s*=\s*[\"']", self._js()), [])
+
+    def test_frete_css_nao_repete_tokens_do_main_css(self):
+        """Os tokens de cor, raio e sombra vêm do main.css; o frete.css só declara os três tokens de selo que são dele."""
+        import re
+        css = self._css()
+        declarados = set(re.findall(r"(--[a-z0-9-]+)\s*:", css))
+        self.assertEqual(declarados, {"--color-badge-fg", "--color-badge-bg", "--color-badge-border"})
 
     def _renderizar(self, servicos):
         """Gera o HTML em memória (sem tocar nos arquivos da raiz) e o devolve."""
@@ -671,6 +696,18 @@ class TestFreteReportGenerator(unittest.TestCase):
     def _servico(preco, prazo, **extra):
         return {"disponivel": True, "preco": preco, "preco_fmt": f"R$ {preco:.2f}".replace(".", ","),
                 "prazo": prazo, "msg_prazo": None, "erro": None, **extra}
+
+    @staticmethod
+    def _css():
+        """CSS próprio da página de Frete (web/css/frete.css): o HTML só o referencia, não o carrega inline."""
+        import pathlib
+        return (pathlib.Path(__file__).resolve().parents[1] / "web" / "css" / "frete.css").read_text(encoding="utf-8")
+
+    @staticmethod
+    def _js():
+        """JS da página de Frete (web/js/frete.js)."""
+        import pathlib
+        return (pathlib.Path(__file__).resolve().parents[1] / "web" / "js" / "frete.js").read_text(encoding="utf-8")
 
     @staticmethod
     def _cards(html):
@@ -701,6 +738,8 @@ class TestFreteReportGenerator(unittest.TestCase):
         # Cartão disponível é neutro: sem verde de "entregue"
         self.assertNotIn("var(--color-success-bg)", html)
         self.assertNotIn("var(--color-success-text)", html)
+        self.assertNotIn("var(--color-success-bg)", self._css())
+        self.assertNotIn("var(--color-success-text)", self._css())
 
     def test_empate_no_prazo_mais_rapido_e_o_mais_barato(self):
         # Mesmo prazo: só o mais barato leva "Mais rápido" (e também "Mais barato", por ser o menor preço)
@@ -757,6 +796,7 @@ class TestFreteReportGenerator(unittest.TestCase):
         self.assertIn('<path d="M20.6 13.4', html)        # etiqueta: mais barato
         self.assertIn('<path d="M13 2L3 14h9', html)      # raio: mais rápido
         self.assertNotIn("var(--color-success", html)
+        self.assertNotIn("var(--color-success", self._css())
 
     def test_sem_selo_com_uma_unica_opcao(self):
         html = self._renderizar({
@@ -839,20 +879,21 @@ class TestFreteReportGenerator(unittest.TestCase):
         self.assertIn('data-pedido="1001"', html)
         self.assertIn('data-busca="Teste São Paulo/SP 01001-000 01001000"', html)
         # Atalhos: "/" foca a busca e Esc limpa
-        self.assertIn("e.key === '/'", html)
-        self.assertIn("e.key === 'Escape'", html)
+        js = self._js()
+        self.assertIn("e.key === '/'", js)
+        self.assertIn("e.key === 'Escape'", js)
 
     def test_desktop_linhas_compactas_sem_cartao_estreito(self):
         import re
-        html = self._renderizar({"03220": self._servico(20.0, 2), "03158": self._servico(30.0, 3)})
+        css = self._css()
         # Acima de 640px: uma linha por serviço, em coluna, na largura do cartão (sem a grade de 280px)
         # Há mais de um bloco de 641px (cabeçalho e serviços): a regra dos serviços está em um deles
-        blocos = "".join(re.findall(r"@media \(min-width: 641px\) \{(.*?)\n        \}", html, re.S))
+        blocos = "".join(re.findall(r"@media \(min-width: 641px\) \{(.*?)\n\}", css, re.S))
         self.assertTrue(blocos)
         self.assertIn(".servicos-grid { display: flex; flex-direction: column;", blocos)
         self.assertIn("grid-template-columns: minmax(0, 1fr) 120px 150px minmax(0, 1.4fr);", blocos)
         self.assertIn("min-height: 44px;", blocos)
-        self.assertNotIn("280px", html)
+        self.assertNotIn("280px", css)
         # Colunas: serviço, preço, prazo e selos (à direita)
         self.assertIn(".servico-selos { grid-column: 4; grid-row: 1; justify-content: flex-end;", blocos)
 
@@ -866,7 +907,9 @@ class TestFreteReportGenerator(unittest.TestCase):
         self.assertEqual(html.count("servico-card disponivel barato"), 1)
         # Sem borda lateral de 3px: o selo "Mais barato" já basta (side-tab evitado)
         self.assertNotIn("border-left: 3px solid", html)
+        self.assertNotIn("border-left: 3px solid", self._css())
         self.assertNotIn("var(--color-success", html)
+        self.assertNotIn("var(--color-success", self._css())
 
     def test_prazo_vazio_mostra_prazo_indisponivel(self):
         from frete.report import _fmt_prazo
@@ -875,8 +918,7 @@ class TestFreteReportGenerator(unittest.TestCase):
         self.assertEqual(_fmt_prazo(1), "1 dia útil")
 
     def test_servicos_em_duas_colunas_no_celular_continuam(self):
-        html = self._renderizar({"03220": self._servico(20.0, 2)})
-        self.assertIn("grid-template-columns: repeat(auto-fit, minmax(140px, 1fr))", html)
+        self.assertIn("grid-template-columns: repeat(auto-fit, minmax(140px, 1fr))", self._css())
 
     def test_selo_de_situacao_so_quando_difere_do_lote(self):
         generator = FreteReportGenerator(config=FreteConfig(cep_origem="05617010"))
@@ -895,23 +937,24 @@ class TestFreteReportGenerator(unittest.TestCase):
         self.assertIn('<span class="pedido-badge">Pago</span>', html)
 
     def test_resumo_mobile_sem_coluna_vazia(self):
-        html = self._renderizar({"03220": self._servico(20.0, 2)})
-        self.assertIn("grid-template-columns: repeat(auto-fit, minmax(0, 1fr))", html)
+        self.assertIn("grid-template-columns: repeat(auto-fit, minmax(0, 1fr))", self._css())
 
     def test_skip_link_main_e_fonte_do_sistema(self):
         # Mesa Limpa: sem fonte web; a pilha do sistema vem do token --font-sans
         html = self._renderizar({"03220": self._servico(20.0, 2)})
         self.assertIn('<a class="skip-link" href="#conteudo">Pular para os pedidos</a>', html)
         self.assertIn('<main id="conteudo" tabindex="-1">', html)
-        self.assertIn("font-family: var(--font-sans);", html)
-        self.assertNotIn("InterVariable", html)
-        self.assertNotIn("@font-face", html)
+        css = self._css()
+        self.assertIn("font-family: var(--font-sans);", css)
+        for texto in (html, css):
+            self.assertNotIn("InterVariable", texto)
+            self.assertNotIn("@font-face", texto)
 
     def test_valor_do_pedido_em_destaque(self):
         import re
         html = self._renderizar({"03220": self._servico(20.0, 2)})
         self.assertIn('<span class="pedido-valor">R$ 150,00</span>', html)
-        regra = re.search(r"\n\s*\.pedido-valor \{([^}]*)\}", html)
+        regra = re.search(r"\n\s*\.pedido-valor \{([^}]*)\}", self._css())
         self.assertIsNotNone(regra)
         self.assertIn("font-weight: 600", regra.group(1))
         self.assertIn("font-size: 1rem", regra.group(1))
@@ -919,12 +962,13 @@ class TestFreteReportGenerator(unittest.TestCase):
 
     def test_filtro_valor_estado_vazio_e_aviso(self):
         html = self._renderizar({"03220": self._servico(20.0, 2)})
+        js = self._js()
         self.assertIn('id="filtroVazio" role="status"', html)
-        self.assertIn("Nenhum pedido neste intervalo de valor.", html)
-        self.assertIn("Limpar filtro", html)
-        self.assertIn("limparFiltro", html)
+        self.assertIn("Nenhum pedido neste intervalo de valor.", js)
+        self.assertIn("Limpar filtro", js)
+        self.assertIn("limparFiltro", js)
         self.assertIn('id="filterAviso" aria-live="polite"', html)
-        self.assertIn("O mínimo é maior que o máximo.", html)
+        self.assertIn("O mínimo é maior que o máximo.", js)
 
     def test_rotulos_e_placeholders_do_filtro(self):
         html = self._renderizar({"03220": self._servico(20.0, 2)})
@@ -937,14 +981,14 @@ class TestFreteReportGenerator(unittest.TestCase):
     def test_celular_titulo_1_25rem_e_placeholder_curto(self):
         import re
         html = self._renderizar({"03220": self._servico(20.0, 2)})
-        bloco = re.search(r"@media \(max-width: 640px\) \{(.*?)\n        \}", html, re.S)
+        bloco = re.search(r"@media \(max-width: 640px\) \{(.*?)\n\}", self._css(), re.S)
         self.assertIsNotNone(bloco)
         self.assertRegex(bloco.group(1), r"h1 \{[^}]*font-size: 1\.25rem")
         # Desktop: frase completa; celular: frase curta, escolhida por matchMedia (como o painel)
         self.assertIn('placeholder="Buscar pedido, cliente, cidade ou CEP"', html)
         self.assertIn('data-placeholder-longo="Buscar pedido, cliente, cidade ou CEP"', html)
         self.assertIn('data-placeholder-curto="Pedido, cliente, cidade ou CEP"', html)
-        self.assertIn("window.matchMedia('(max-width: 640px)')", html)
+        self.assertIn("window.matchMedia('(max-width: 640px)')", self._js())
 
     def test_abas_de_navegacao_como_o_painel(self):
         html = self._renderizar({"03220": self._servico(20.0, 2)})
@@ -959,20 +1003,21 @@ class TestFreteReportGenerator(unittest.TestCase):
     def test_h1_na_rampa_do_painel(self):
         import re
         html = self._renderizar({"03220": self._servico(20.0, 2)})
-        regra = re.search(r"\n\s*h1 \{([^}]*)\}", html)
+        css = self._css()
+        regra = re.search(r"\n\s*h1 \{([^}]*)\}", css)
         self.assertIsNotNone(regra)
         self.assertIn("font-size: 1.75rem", regra.group(1))
         self.assertNotIn("2.25rem", regra.group(1))
-        self.assertNotIn("3rem", html)
+        self.assertNotIn("3rem", css)
 
     def test_celular_360px_servicos_em_duas_colunas(self):
-        html = self._renderizar({"03220": self._servico(20.0, 2)})
-        self.assertIn("@media (min-width: 360px) and (max-width: 640px)", html)
-        self.assertIn("grid-template-columns: repeat(auto-fit, minmax(140px, 1fr))", html)
+        css = self._css()
+        self.assertIn("@media (min-width: 360px) and (max-width: 640px)", css)
+        self.assertIn("grid-template-columns: repeat(auto-fit, minmax(140px, 1fr))", css)
         # Abaixo de 360px volta para uma coluna, num bloco posterior ao de 2 colunas (vence na cascata)
-        bloco_1col = html.index("@media (max-width: 359px)")
-        self.assertIn("grid-template-columns: 1fr;", html[bloco_1col:bloco_1col + 120])
-        self.assertGreater(bloco_1col, html.index("@media (min-width: 360px) and (max-width: 640px)"))
+        bloco_1col = css.index("@media (max-width: 359px)")
+        self.assertIn("grid-template-columns: 1fr;", css[bloco_1col:bloco_1col + 120])
+        self.assertGreater(bloco_1col, css.index("@media (min-width: 360px) and (max-width: 640px)"))
 
     def _gerar_com_menores(self, precos):
         """HTML com um pedido por preço mínimo informado (numeração 1001, 1002...)."""
@@ -995,11 +1040,12 @@ class TestFreteReportGenerator(unittest.TestCase):
                       '<span class="rotulo-curto" aria-hidden="true">Menor frete</span>'
                       '<span id="sumMenorPedido"> · Pedido #1002</span></a>', html)
         # Celular: o longo sai da tela (sr-only), nunca display:none; o curto aparece; o número some
-        self.assertNotIn(".rotulo-longo { display: none", html)
-        self.assertIn(".rotulo-longo { position: absolute; width: 1px;", html)
-        self.assertIn(".rotulo-curto { display: inline; }", html)
+        css = self._css()
+        self.assertNotIn(".rotulo-longo { display: none", css)
+        self.assertIn(".rotulo-longo { position: absolute; width: 1px;", css)
+        self.assertIn(".rotulo-curto { display: inline; }", css)
         self.assertIn('id="pedido-1002" tabindex="-1" data-pedido="1002"', html)
-        self.assertIn("alvo.focus({ preventScroll: true })", html)
+        self.assertIn("alvo.focus({ preventScroll: true })", self._js())
         self.assertIn('id="sumMenor">R$ 11,94<', html)
 
     def test_menor_frete_empatado_cita_todos_os_pedidos(self):

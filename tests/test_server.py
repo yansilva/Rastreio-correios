@@ -518,6 +518,43 @@ class TestRastreioRequestHandler(unittest.TestCase):
         self.assertIn("HTTP/1.0 200", output)
         self.assertNotIn("Access-Control-Allow-Origin", output)
 
+    def test_toda_resposta_leva_os_cabecalhos_de_seguranca(self):
+        # Clickjacking: um site na mesma rede não pode embutir o painel num frame
+        casos = [
+            ("GET", "/", "do_GET"),
+            ("GET", "/api/status", "do_GET"),
+            ("GET", "/arquivo_inexistente_xyz.html", "do_GET"),
+            ("GET", "/../../.env", "do_GET"),
+            ("POST", "/rota_inexistente", "do_POST"),
+            ("OPTIONS", "/", "do_OPTIONS"),
+            ("HEAD", "/", "do_HEAD"),
+        ]
+        for metodo, caminho, funcao in casos:
+            with self.subTest(metodo=metodo, caminho=caminho):
+                handler = DummyHandler(b"", metodo, caminho)
+                getattr(handler, funcao)()
+                cabecalhos = handler.wfile.getvalue().decode("utf-8").split("\r\n\r\n")[0]
+                self.assertIn("X-Content-Type-Options: nosniff", cabecalhos)
+                self.assertIn("X-Frame-Options: DENY", cabecalhos)
+                self.assertIn("Referrer-Policy: same-origin", cabecalhos)
+                self.assertIn(
+                    "Content-Security-Policy: default-src 'self'; script-src 'self'; "
+                    "style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; "
+                    "font-src 'self'; frame-ancestors 'none'; object-src 'none'; "
+                    "base-uri 'self'; form-action 'self'",
+                    cabecalhos,
+                )
+
+    def test_csp_so_aceita_script_do_proprio_site(self):
+        handler = DummyHandler(b"", "GET", "/api/status")
+        handler.do_GET()
+        cabecalhos = handler.wfile.getvalue().decode("utf-8").split("\r\n\r\n")[0]
+        csp = next(linha for linha in cabecalhos.split("\r\n") if linha.startswith("Content-Security-Policy:"))
+        diretivas = {d.strip().split(" ")[0]: d.strip() for d in csp.split(":", 1)[1].split(";")}
+        self.assertEqual(diretivas["script-src"], "script-src 'self'")
+        self.assertNotIn("unsafe-inline", diretivas["script-src"])
+        self.assertNotIn("unsafe-eval", csp)
+
     def test_get_proxima_atualizacao(self):
         handler = DummyHandler(b"", "GET", "/proxima-atualizacao")
         handler.do_GET()

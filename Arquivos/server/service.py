@@ -1,5 +1,6 @@
 """Gerenciamento de atualizações periódicas e manuais do painel."""
 import importlib
+import math
 import sys
 import threading
 import time
@@ -9,6 +10,9 @@ from typing import Any
 
 from .config import ServerConfig
 from .logger import ServerLogQueue, logger
+
+INTERVALO_REGERAR_SEGUNDOS = 5
+MENSAGEM_REGERAR_GENERICA = "Não foi possível regerar a página; o motivo está no terminal."
 
 
 class UpdateManager:
@@ -31,6 +35,7 @@ class UpdateManager:
         self._agora = relogio
         self._dormir = dormir
         self.last_update_time: float = 0.0
+        self._ultima_regeracao: float | None = None
         self.next_update_time: float = self._agora() + self.config.auto_update_interval
         self._is_updating: bool = False
         self._lock = threading.Lock()
@@ -44,6 +49,13 @@ class UpdateManager:
         if time_passed < self.config.cooldown_seconds:
             return max(0, int(self.config.cooldown_seconds - time_passed))
         return 0
+
+    def remaining_regenerate(self) -> int:
+        """Segundos até poder regerar de novo (0 se livre): uma regeneração a cada INTERVALO_REGERAR_SEGUNDOS."""
+        if self._ultima_regeracao is None:
+            return 0
+        decorrido = self._agora() - self._ultima_regeracao
+        return max(0, math.ceil(INTERVALO_REGERAR_SEGUNDOS - decorrido))
 
     def can_update(self) -> bool:
         """Indica se uma nova atualização pode ser solicitada."""
@@ -111,6 +123,7 @@ class UpdateManager:
             if self._is_updating:
                 return False, "Há uma atualização em andamento. Tente de novo quando ela terminar."
             self._is_updating = True
+            self._ultima_regeracao = self._agora()
 
         try:
             self.log_queue.put("🔁 REGERANDO O RELATÓRIO A PARTIR DO CACHE")
@@ -121,7 +134,8 @@ class UpdateManager:
         except Exception as exc:
             logger.error(f"Erro ao regerar o relatório: {exc}")
             self.log_queue.put(f"❌ [ERRO] Não foi possível regerar o relatório: {exc}")
-            return False, str(exc)
+            # RuntimeError é a mensagem nossa ("não há dados em cache"); o resto fica só no terminal e no log
+            return False, str(exc) if isinstance(exc, RuntimeError) else MENSAGEM_REGERAR_GENERICA
         finally:
             with self._lock:
                 self._is_updating = False
