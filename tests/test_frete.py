@@ -664,6 +664,12 @@ class TestFreteReportGenerator(unittest.TestCase):
         import re
         html = self._renderizar({"03220": self._servico(20.0, 2)})
         self.assertNotIn("<style", html)
+        # O alert_frete.js (modal de prazos) também não injeta <style>: os estilos .af-* vivem em web/css/main.css
+        self.assertNotIn("createElement('style')", html)
+        import pathlib
+        main_css = (pathlib.Path(__file__).resolve().parents[1] / "web" / "css" / "main.css").read_text(encoding="utf-8")
+        self.assertIn(".af-overlay {", main_css)
+        self.assertIn(".sprite-icones {", main_css)
         self.assertEqual(re.findall(r"<script(?![^>]*\bsrc=)[^>]*>", html), [])
         self.assertEqual(re.findall(r"\son[a-z]+\s*=", html), [])
         self.assertIn('<link rel="stylesheet" href="web/css/main.css?v=', html)
@@ -1006,7 +1012,7 @@ class TestFreteReportGenerator(unittest.TestCase):
         css = self._css()
         regra = re.search(r"\n\s*h1 \{([^}]*)\}", css)
         self.assertIsNotNone(regra)
-        self.assertIn("font-size: 1.75rem", regra.group(1))
+        self.assertIn("font-size: 1.5rem", regra.group(1))
         self.assertNotIn("2.25rem", regra.group(1))
         self.assertNotIn("3rem", css)
 

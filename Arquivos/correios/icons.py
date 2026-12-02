@@ -34,7 +34,8 @@ def icone(nome: str) -> str:
 
 
 ICON_SPRITE = (
-    '<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">'
+    '<svg xmlns="http://www.w3.org/2000/svg" class="sprite-icones" width="0" height="0" '
+    'aria-hidden="true" focusable="false">'
     + "".join(f'<symbol id="i-{nome}" viewBox="0 0 24 24">{conteudo}</symbol>' for nome, conteudo in ICONES.items())
     + "</svg>"
 )

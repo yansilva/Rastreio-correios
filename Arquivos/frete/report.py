@@ -381,7 +381,7 @@ class FreteReportGenerator:
         """Gera o arquivo alert_frete.js com alertas de prazo longo.
 
         O modal segue o DESIGN.md (tokens, ícone SVG de traço fino, tema claro/escuro)
-        e é injetado por JS em qualquer página, por isso carrega seus próprios estilos.
+        e é injetado por JS em qualquer página; os estilos (.af-*) estão em web/css/main.css.
         """
         # json.dumps: lista JS válida, com aspas e barras dos números de pedido escapadas
         js_content = _ALERT_JS_TEMPLATE.replace("__PEDIDOS__", json.dumps(pedidos_com_prazo_longo))
@@ -391,8 +391,7 @@ class FreteReportGenerator:
 
 
 # Modal de aviso de prazo longo (alert_frete.js). Texto bruto: sem f-string, o marcador
-# __PEDIDOS__ é trocado pela lista de pedidos. Cores = tokens do DESIGN.md, redefinidos
-# localmente porque o script roda em qualquer página.
+# __PEDIDOS__ é trocado pela lista de pedidos. Os estilos do modal vivem em web/css/main.css.
 _ALERT_JS_TEMPLATE = r"""(function() {
     const pedidosComPrazo = __PEDIDOS__;
     if (pedidosComPrazo.length === 0) { return; }
@@ -413,42 +412,7 @@ _ALERT_JS_TEMPLATE = r"""(function() {
             : !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
     } catch (e) { temaEscuro = false; }
 
-    const estilo = document.createElement('style');
-    estilo.textContent = [
-        '.af-overlay{--af-surface:#ffffff;--af-border:#64748b;--af-text:#0f172a;--af-muted:#475569;',
-        '--af-warn:#92400e;--af-warn-bg:#fef3c7;--af-primary:#2563eb;--af-primary-hover:#1d4ed8;',
-        '--af-on-primary:#ffffff;--af-hover:#f1f5f9;',
-        'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;',
-        'padding:16px;background:rgba(15,23,42,0.55);backdrop-filter:blur(4px);',
-        'font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}',
-        '.af-overlay.af-dark{--af-surface:#151c2c;--af-border:#64748b;--af-text:#f8fafc;--af-muted:#b6c2d2;',
-        '--af-warn:#fbbf24;--af-warn-bg:rgba(251,191,36,0.15);--af-hover:#192237;}',
-        '.af-modal{box-sizing:border-box;width:100%;max-width:420px;max-height:100%;overflow:auto;',
-        'padding:28px 24px 24px;text-align:center;background:var(--af-surface);color:var(--af-text);',
-        'border:1px solid var(--af-border);border-radius:16px;',
-        'box-shadow:0 10px 15px -3px rgba(0,0,0,0.3),0 4px 6px -4px rgba(0,0,0,0.2);}',
-        '.af-icon{display:inline-flex;align-items:center;justify-content:center;width:56px;height:56px;',
-        'margin-bottom:14px;border-radius:9999px;background:var(--af-warn-bg);color:var(--af-warn);}',
-        '.af-icon svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.75;',
-        'stroke-linecap:round;stroke-linejoin:round;}',
-        '.af-title{margin:0 0 8px;font-size:1.25rem;font-weight:600;line-height:1.6;color:var(--af-text);}',
-        '.af-text{margin:0 0 22px;font-size:1rem;line-height:1.6;color:var(--af-muted);}',
-        '.af-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;}',
-        '.af-btn{box-sizing:border-box;min-height:44px;min-width:44px;padding:10px 22px;',
-        'border-radius:9999px;font:inherit;font-size:0.875rem;font-weight:600;cursor:pointer;',
-        'border:1px solid var(--af-border);background:transparent;color:var(--af-text);}',
-        '.af-btn:hover{background:var(--af-hover);}',
-        '.af-btn-primary{border-color:var(--af-primary);background:var(--af-primary);color:var(--af-on-primary);}',
-        '.af-btn-primary:hover{background:var(--af-primary-hover);border-color:var(--af-primary-hover);}',
-        '.af-btn:focus-visible{outline:2px solid var(--af-primary);outline-offset:3px;}',
-        '.af-dark .af-btn:focus-visible{outline-color:#93c5fd;}',
-        '@media (prefers-reduced-motion:no-preference){',
-        '.af-overlay{animation:af-fade 0.18s ease-out;}',
-        '.af-modal{animation:af-pop 0.18s ease-out;}}',
-        '@keyframes af-fade{from{opacity:0}to{opacity:1}}',
-        '@keyframes af-pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}'
-    ].join('');
-    document.head.appendChild(estilo);
+    // Os estilos do modal (.af-*) ficam em web/css/main.css, que todas as páginas carregam (o modal não injeta estilo)
 
     const elementoAnterior = document.activeElement;
 
@@ -494,7 +458,6 @@ _ALERT_JS_TEMPLATE = r"""(function() {
     function fechar() {
         document.removeEventListener('keydown', aoTeclar, true);
         if (overlay.parentNode) { overlay.parentNode.removeChild(overlay); }
-        if (estilo.parentNode) { estilo.parentNode.removeChild(estilo); }
         if (elementoAnterior && typeof elementoAnterior.focus === 'function' &&
             document.contains(elementoAnterior)) {
             elementoAnterior.focus();

@@ -20,15 +20,15 @@ class RastreioRequestHandler(http.server.SimpleHTTPRequestHandler):
     log_queue: ServerLogQueue = ServerLogQueue()
     update_manager: UpdateManager | None = None
 
-    # Cabeçalhos de segurança de toda resposta. Script só do próprio site (nenhuma página tem script inline);
-    # 'unsafe-inline' só em estilo: o alert_frete.js injeta um <style> e há atributos style= no painel.
+    # Cabeçalhos de segurança de toda resposta. Script e estilo só do próprio site: nenhuma página tem
+    # <script>/<style> inline, on...= nem style= (os testes de test_paginas_csp.py seguram isso).
     CABECALHOS_DE_SEGURANCA = (
         ("X-Content-Type-Options", "nosniff"),
         ("X-Frame-Options", "DENY"),
         ("Referrer-Policy", "same-origin"),
         (
             "Content-Security-Policy",
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "default-src 'self'; script-src 'self'; style-src 'self'; "
             "img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; "
             "object-src 'none'; base-uri 'self'; form-action 'self'",
         ),
@@ -209,15 +209,10 @@ class RastreioRequestHandler(http.server.SimpleHTTPRequestHandler):
             self._send_json_response({"sucesso": False, "erro": "UpdateManager inativo"}, status=500)
             return
 
-        rem = self.update_manager.remaining_regenerate()
-        if rem > 0:
-            self._send_json_response(
-                {"sucesso": False, "remaining": rem, "erro": f"Aguarde {rem} s para regerar de novo."}, status=429
-            )
-            return
-
-        sucesso, mensagem = self.update_manager.regenerate()
-        if sucesso:
+        sucesso, mensagem, restante = self.update_manager.regenerate()
+        if restante > 0:
+            self._send_json_response({"sucesso": False, "remaining": restante, "erro": mensagem}, status=429)
+        elif sucesso:
             self._send_json_response({"sucesso": True, "mensagem": mensagem}, status=200)
         else:
             self._send_json_response({"sucesso": False, "erro": mensagem}, status=409)

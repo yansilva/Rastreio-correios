@@ -15,6 +15,10 @@ INTERVALO_REGERAR_SEGUNDOS = 5
 MENSAGEM_REGERAR_GENERICA = "Não foi possível regerar a página; o motivo está no terminal."
 
 
+class SemDadosEmCacheError(RuntimeError):
+    """Não há retorno em cache para regerar a página; a mensagem é própria e pode ir ao navegador."""
+
+
 class UpdateManager:
     """Controla cooldown, disparos de atualização e agendamento automático."""
 
@@ -114,14 +118,19 @@ class UpdateManager:
         self._worker_thread.start()
         return True
 
-    def regenerate(self) -> tuple[bool, str]:
+    def regenerate(self) -> tuple[bool, str, int]:
         """Reconstrói o relatório a partir do último retorno em cache, sem chamar o Tiny nem os Correios.
 
-        Não usa o cooldown (não consome APIs), mas não roda junto de uma atualização em andamento.
+        Devolve (sucesso, mensagem, segundos restantes). Não usa o cooldown das atualizações (não consome APIs),
+        mas respeita o intervalo próprio de INTERVALO_REGERAR_SEGUNDOS e não roda junto de uma atualização.
+        A conferência do intervalo e a reserva da vez acontecem sob o mesmo lock: chamadas concorrentes não furam.
         """
         with self._lock:
             if self._is_updating:
-                return False, "Há uma atualização em andamento. Tente de novo quando ela terminar."
+                return False, "Há uma atualização em andamento. Tente de novo quando ela terminar.", 0
+            restante = self.remaining_regenerate()
+            if restante > 0:
+                return False, f"Aguarde {restante} s para regerar de novo.", restante
             self._is_updating = True
             self._ultima_regeracao = self._agora()
 
@@ -130,12 +139,12 @@ class UpdateManager:
             self.regenerator_fn()
             self.log_queue.put("✅ RELATÓRIO REGERADO")
             logger.info("Relatório regerado a partir do cache.")
-            return True, "Relatório regerado a partir dos últimos dados consultados."
+            return True, "Relatório regerado a partir dos últimos dados consultados.", 0
         except Exception as exc:
             logger.error(f"Erro ao regerar o relatório: {exc}")
             self.log_queue.put(f"❌ [ERRO] Não foi possível regerar o relatório: {exc}")
-            # RuntimeError é a mensagem nossa ("não há dados em cache"); o resto fica só no terminal e no log
-            return False, str(exc) if isinstance(exc, RuntimeError) else MENSAGEM_REGERAR_GENERICA
+            # Só a nossa exceção ("não há dados em cache") passa ao navegador; o resto fica no terminal e no log
+            return False, str(exc) if isinstance(exc, SemDadosEmCacheError) else MENSAGEM_REGERAR_GENERICA, 0
         finally:
             with self._lock:
                 self._is_updating = False
@@ -188,7 +197,7 @@ class UpdateManager:
 
         importlib.reload(consulta_correios)
         if consulta_correios.processar(usar_cache=True) is False:
-            raise RuntimeError("não há dados em cache; clique em Consultar Tiny e Correios primeiro")
+            raise SemDadosEmCacheError("não há dados em cache; clique em Consultar Tiny e Correios primeiro")
 
     @staticmethod
     def _default_runner() -> None:

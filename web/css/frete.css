@@ -19,11 +19,12 @@
 *, *::before, *::after { box-sizing: border-box; }
 body {
     font-family: var(--font-sans);
+    font-size: 0.875rem;
     background: var(--color-bg);
     color: var(--color-text-main);
     margin: 0;
     padding: 24px 20px 48px;
-    line-height: 1.6;
+    line-height: 1.5;
     transition: background-color 0.3s ease, color 0.3s ease;
 }
 .container { max-width: 1040px; margin: 0 auto; position: relative; }
@@ -53,12 +54,12 @@ h1 {
     gap: normal;
     line-height: inherit;
     margin: 0;
-    font-size: 1.75rem;
+    font-family: var(--font-display);
+    font-size: 1.5rem;
     font-weight: 600;
-    letter-spacing: -0.025em;
-    color: var(--color-primary);
+    letter-spacing: -0.01em;
+    color: var(--color-text-main);
 }
-[data-theme="dark"] h1 { color: var(--color-link); }
 .meta { color: var(--color-text-muted); margin-top: 8px; font-size: 0.875rem; }
 /* Textos curtos só para o celular: o desktop mostra a frase completa */
 .so-cel { display: none; }
@@ -88,46 +89,7 @@ h1 {
 h1 .icon { width: 0.95em; height: 0.95em; margin-right: 4px; }
 
 /* Navegação por abas: mesmo markup e estilo do painel (.nav-tabs/.nav-tab) */
-.nav-tabs {
-    display: flex;
-    justify-content: flex-start;
-    gap: 10px;
-    margin: 18px 0 16px 0;
-    flex-wrap: wrap;
-}
-.nav-tab {
-    padding: 0 12px;
-    min-height: 40px;
-    border-radius: 0;
-    text-decoration: none;
-    font-weight: 600;
-    font-size: 0.875rem;
-    color: var(--color-text-muted);
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    transition: var(--transition);
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-}
-.nav-tab:hover { color: var(--color-link); border-color: var(--color-primary); }
-/* Aba atual: estado neutro de "selecionado" com sublinhado azul de 2px; sem brilho */
-.nav-tab.active {
-    position: relative;
-    background: var(--color-surface-hover);
-    color: var(--color-text-main);
-    border-color: var(--color-border);
-}
-.nav-tab.active::after {
-    content: "";
-    position: absolute;
-    left: 14px;
-    right: 14px;
-    bottom: -1px;
-    height: 2px;
-    background: var(--color-link);
-}
-.nav-tab.active:hover { color: var(--color-text-main); border-color: var(--color-border); }
+.nav-tabs { margin: 18px 0 16px 0; }
 
 /* Ferramentas do cabeçalho: no celular, o tema fica no canto superior direito (absoluto em .container) */
 .header-tools { position: absolute; top: 0; right: 0; }
@@ -155,9 +117,9 @@ h1 .icon { width: 0.95em; height: 0.95em; margin-right: 4px; }
     font: inherit;
     font-weight: 600;
     font-size: 0.875rem;
-    border-radius: var(--radius-full);
+    border-radius: var(--radius-md);
     cursor: pointer;
-    box-shadow: var(--shadow-sm);
+    box-shadow: none;
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -290,13 +252,10 @@ h1 .icon { width: 0.95em; height: 0.95em; margin-right: 4px; }
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     padding: 14px 16px;
-    box-shadow: var(--shadow-sm);
     text-align: center;
-    animation: fadeIn 0.4s ease forwards;
 }
-.summary-card:nth-child(2) { animation-delay: 0.1s; }
-.summary-number { font-size: 1.75rem; font-weight: 600; line-height: 1.1; }
-.summary-label { font-size: 0.75rem; color: var(--color-text-muted); font-weight: 600; margin-top: 6px; }
+.summary-number { font-family: var(--font-display); font-size: 1.5rem; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.summary-label { font-size: 0.8125rem; color: var(--color-text-muted); font-weight: 500; margin-top: 6px; }
 .num-blue { color: var(--color-primary); }
 [data-theme="dark"] .num-blue { color: var(--color-link); }
 .num-neutral { color: var(--color-text-main); }
@@ -311,8 +270,6 @@ h1 .icon { width: 0.95em; height: 0.95em; margin-right: 4px; }
     border-radius: var(--radius-md);
     margin-bottom: 20px;
     overflow: hidden;
-    box-shadow: var(--shadow-md);
-    animation: fadeIn 0.4s ease forwards;
     scroll-margin-top: 16px; /* destino do link "Menor frete do lote" não fica sob a navegação */
 }
 /* Cartão alvo do link "Menor frete do lote": destaque visível */
@@ -384,8 +341,9 @@ h1 .icon { width: 0.95em; height: 0.95em; margin-right: 4px; }
     color: var(--color-text-main);
 }
 .servico-preco {
-    font-size: 1.25rem;
+    font-size: 1rem;
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
     color: var(--color-text-main);
     margin-bottom: 4px;
 }
@@ -446,7 +404,6 @@ h1 .icon { width: 0.95em; height: 0.95em; margin-right: 4px; }
 .empty-state.filtro-vazio p { margin: 0 0 16px; font-size: 1rem; color: var(--color-text-main); }
 .empty-state .empty-icon .icon { width: 1em; height: 1em; color: var(--color-text-subtle); }
 
-@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
@@ -531,39 +488,22 @@ h1 .icon { width: 0.95em; height: 0.95em; margin-right: 4px; }
     }
     /* Mais barato: realce sutil na borda esquerda, na cor de destaque (sem verde) */
     .servico-nome { margin: 0; font-size: 0.875rem; }
-    .servico-preco { margin: 0; font-size: 1.25rem; line-height: 1.3; }
+    .servico-preco { margin: 0; line-height: 1.3; }
     .servico-prazo { white-space: nowrap; }
     .servico-selos { grid-column: 4; grid-row: 1; justify-content: flex-end; flex-wrap: nowrap; margin: 0; }
     .servico-selo { white-space: nowrap; }
     .servico-msg-prazo { grid-column: 1 / -1; margin-top: 4px; }
     .servicos-indisponiveis { padding: 0 24px 14px; }
 }
-/* ===== Mesa Limpa (lote C): sobrescritas sobre as regras acima ===== */
-body { font-family: var(--font-sans); font-size: 0.875rem; line-height: 1.5; }
-h1, [data-theme="dark"] h1 { font-family: var(--font-display); font-size: 1.5rem; font-weight: 600; letter-spacing: -0.01em; color: var(--color-text-main); }
-.nav-tab { height: 40px; padding: 0 12px; border: 0; border-radius: 0; background: transparent; font-weight: 500; font-size: 0.8125rem; color: var(--color-text-muted); }
-.nav-tab:hover { color: var(--color-text-main); background: var(--color-surface-hover); }
-.nav-tab.active, .nav-tab.active:hover { color: var(--color-text-main); font-weight: 600; background: transparent; box-shadow: inset 0 -2px 0 var(--color-primary); }
-.nav-tab.active::after { display: none; }
-.btn-theme, .btn-limpar { border-radius: var(--radius-md); box-shadow: none; transform: none; }
-.summary-card { border-radius: var(--radius-md); box-shadow: none; animation: none; }
+/* Mesa Limpa: detalhes que dependem da ordem das regras acima */
 .summary-card:hover { border-color: var(--color-border-strong); box-shadow: var(--shadow-md); transform: none; }
-.summary-number { font-family: var(--font-display); font-size: 1.5rem; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.summary-label { font-size: 0.8125rem; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--color-text-muted); }
 .rotulo-curto { display: none; }
-.pedido-card { border-radius: var(--radius-md); box-shadow: none; animation: none; }
 /* CEP em monoespaçada (Mesa Limpa): dados de rastreio e endereço ficam com a fonte de código */
 .cep { font-family: var(--font-mono); }
 /* Pesos: no máximo 600 (DESIGN.md, "Hierarchy") */
 strong, b { font-weight: 600; }
 .pedido-card:hover { border-color: var(--color-border-strong); box-shadow: var(--shadow-md); }
-.servico-card { border-radius: var(--radius-md); }
-.servico-preco { font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 @media (max-width: 640px) {
-    h1, [data-theme="dark"] h1 { font-size: 1.25rem; }
-    .nav-tab { height: 44px; min-height: 44px; padding: 0 10px; }
-    .summary-number { font-size: 1.25rem; }
-    .summary-label { font-size: 0.75rem; margin-top: 2px; }
     /* Celular: o rótulo longo sai da tela, mas continua na árvore de acessibilidade (sr-only);
        o curto é o visível e fica com aria-hidden no HTML */
     .rotulo-longo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

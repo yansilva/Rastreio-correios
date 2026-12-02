@@ -5,6 +5,8 @@ import os
 import re
 import sys
 import tempfile
+import threading
+import types
 import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -24,7 +26,7 @@ from correios.cache import carregar_cache, salvar_cache  # noqa: E402
 from server.config import ServerConfig  # noqa: E402
 from server.handler import RastreioRequestHandler  # noqa: E402
 from server.logger import ServerLogQueue  # noqa: E402
-from server.service import UpdateManager  # noqa: E402
+from server.service import MENSAGEM_REGERAR_GENERICA, SemDadosEmCacheError, UpdateManager  # noqa: E402
 
 
 class TestCache(unittest.TestCase):
@@ -842,8 +844,9 @@ class TestUpdateManagerRegenerate(unittest.TestCase):
         manager = UpdateManager(
             self.config, self.log_queue, runner_fn=lambda: None, regenerator_fn=lambda: chamadas.append(1)
         )
-        sucesso, mensagem = manager.regenerate()
+        sucesso, mensagem, restante = manager.regenerate()
         self.assertTrue(sucesso)
+        self.assertEqual(restante, 0)
         self.assertIn("regerado", mensagem)
         self.assertEqual(chamadas, [1])
         self.assertEqual(manager.remaining_cooldown(), 0)
@@ -851,29 +854,82 @@ class TestUpdateManagerRegenerate(unittest.TestCase):
 
     def test_falha_devolve_mensagem_e_libera_trava(self):
         def falha():
-            raise RuntimeError("sem cache")
+            raise SemDadosEmCacheError("sem cache")
 
         manager = UpdateManager(self.config, self.log_queue, runner_fn=lambda: None, regenerator_fn=falha)
-        sucesso, mensagem = manager.regenerate()
+        sucesso, mensagem, _ = manager.regenerate()
         self.assertFalse(sucesso)
         self.assertEqual(mensagem, "sem cache")
         self.assertFalse(manager._is_updating)
+
+    def test_runtime_error_de_biblioteca_nao_passa_a_mensagem_ao_navegador(self):
+        def falha():
+            raise RuntimeError("detalhe de biblioteca C:\\Users\\yansa\\segredo.dll")
+
+        manager = UpdateManager(self.config, self.log_queue, runner_fn=lambda: None, regenerator_fn=falha)
+        _, mensagem, _ = manager.regenerate()
+        self.assertEqual(mensagem, MENSAGEM_REGERAR_GENERICA)
+
+    def test_regenerador_padrao_levanta_sem_dados_em_cache_quando_processar_devolve_false(self):
+        fake = types.SimpleNamespace(processar=lambda usar_cache: False)
+        with (
+            patch.dict(sys.modules, {"consulta_correios": fake}),
+            patch("importlib.reload", side_effect=lambda m: m),
+            self.assertRaises(SemDadosEmCacheError),
+        ):
+            UpdateManager._default_regenerator()
 
     def test_erro_inesperado_devolve_mensagem_generica_e_guarda_o_detalhe_no_terminal(self):
         def falha():
             raise ValueError("detalhe interno C:\\Users\\yansa\\segredo.csv")
 
         manager = UpdateManager(self.config, self.log_queue, runner_fn=lambda: None, regenerator_fn=falha)
-        sucesso, mensagem = manager.regenerate()
+        fila = self.log_queue.inscrever()
+        sucesso, mensagem, _ = manager.regenerate()
         self.assertFalse(sucesso)
         self.assertEqual(mensagem, "Não foi possível regerar a página; o motivo está no terminal.")
         self.assertNotIn("segredo", mensagem)
         mensagens_do_terminal = []
-        fila = self.log_queue.inscrever()
-        manager.regenerate()
         while not fila.empty():
             mensagens_do_terminal.append(fila.get())
         self.assertTrue(any("segredo.csv" in m for m in mensagens_do_terminal))
+
+    def test_duas_chamadas_concorrentes_rodam_so_uma_regeneracao(self):
+        chamadas = []
+        dentro = threading.Event()
+        liberar = threading.Event()
+
+        def regenera():
+            chamadas.append(1)
+            dentro.set()
+            liberar.wait(timeout=5)
+
+        manager = UpdateManager(
+            self.config, self.log_queue, runner_fn=lambda: None, regenerator_fn=regenera, relogio=lambda: 1000.0
+        )
+        resultados = []
+        primeira = threading.Thread(target=lambda: resultados.append(manager.regenerate()))
+        primeira.start()
+        self.assertTrue(dentro.wait(timeout=5))
+        # A segunda chega com a primeira ainda rodando
+        resultados.append(manager.regenerate())
+        liberar.set()
+        primeira.join(timeout=5)
+        self.assertEqual(chamadas, [1])
+        self.assertEqual(sorted(r[0] for r in resultados), [False, True])
+
+    def test_duas_chamadas_em_sequencia_na_mesma_janela_a_segunda_recebe_o_tempo_restante(self):
+        chamadas = []
+        manager = UpdateManager(
+            self.config, self.log_queue, runner_fn=lambda: None, regenerator_fn=lambda: chamadas.append(1),
+            relogio=lambda: 1000.0,
+        )
+        self.assertTrue(manager.regenerate()[0])
+        sucesso, mensagem, restante = manager.regenerate()
+        self.assertFalse(sucesso)
+        self.assertEqual(restante, 5)
+        self.assertIn("5 s", mensagem)
+        self.assertEqual(chamadas, [1])
 
     def test_uma_regeneracao_a_cada_5_segundos(self):
         agora = [1000.0]
@@ -894,7 +950,7 @@ class TestUpdateManagerRegenerate(unittest.TestCase):
 
     def test_falha_tambem_conta_no_intervalo(self):
         def falha():
-            raise RuntimeError("sem cache")
+            raise SemDadosEmCacheError("sem cache")
 
         manager = UpdateManager(
             self.config, self.log_queue, runner_fn=lambda: None, regenerator_fn=falha, relogio=lambda: 1000.0
@@ -907,7 +963,7 @@ class TestUpdateManagerRegenerate(unittest.TestCase):
             self.config, self.log_queue, runner_fn=lambda: None, regenerator_fn=lambda: self.fail("não deveria rodar")
         )
         manager._is_updating = True
-        sucesso, mensagem = manager.regenerate()
+        sucesso, mensagem, _ = manager.regenerate()
         self.assertFalse(sucesso)
         self.assertIn("atualização em andamento", mensagem)
 
@@ -967,7 +1023,7 @@ class TestRotaRegerar(unittest.TestCase):
 
     def test_post_regerar_falha_devolve_409_com_erro(self):
         def falha():
-            raise RuntimeError("não há dados em cache")
+            raise SemDadosEmCacheError("não há dados em cache")
 
         RastreioRequestHandler.update_manager = UpdateManager(
             self.config, self.log_queue, runner_fn=lambda: None, regenerator_fn=falha

@@ -231,7 +231,7 @@ def _linha_de_atrasado(item: dict, tem_cliente: bool, tem_status: bool) -> str:
                 <td data-label="Último Evento" class="col-secundaria" title="{evento_completo}"><span class="evento-texto">{escape(str(item["ultimo_evento"]))}</span>{aviso_html}</td>
                 <td data-label="Local" class="col-secundaria">{escape(str(item["ultimo_local"]))}</td>
                 {td_status}
-                <td data-label="Ações"><button type="button" class="btn-copy" data-copy="{escape(str(item["rastreio"]), quote=True)}" aria-label="Copiar código de rastreio {escape(str(item["rastreio"]), quote=True)}">Copiar rastreio</button></td>
+                <td data-label="Ações"><button type="button" class="btn-copy" data-copy="{escape(str(item["rastreio"]), quote=True)}" aria-label="Copiar rastreio {escape(str(item["rastreio"]), quote=True)}">Copiar rastreio</button></td>
             </tr>
             """
 
@@ -312,14 +312,15 @@ def montar_pagina_atrasados(atrasados_data: list[dict], momento_dados: datetime)
             </div>
         </div>"""
 
+    versao_cache = _versao_assets()
     return f"""<!DOCTYPE html>
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pedidos Atrasados — Mais de 3 Dias</title>
-    <link rel="stylesheet" href="web/css/main.css?v={int(time.time())}">
-    <link rel="stylesheet" href="web/css/components.css?v={int(time.time())}">
+    <link rel="stylesheet" href="web/css/main.css?v={versao_cache}">
+    <link rel="stylesheet" href="web/css/components.css?v={versao_cache}">
 </head>
 <body>
     {ICON_SPRITE}
@@ -340,8 +341,8 @@ def montar_pagina_atrasados(atrasados_data: list[dict], momento_dados: datetime)
         </main>
     </div>
 
-    <script src="web/js/app.js?v={int(time.time())}"></script>
-    <script src="alert_frete.js?v={int(time.time())}"></script>
+    <script src="web/js/app.js?v={versao_cache}"></script>
+    <script src="alert_frete.js?v={versao_cache}"></script>
 </body>
 </html>"""
 
@@ -498,7 +499,7 @@ def processar(usar_cache=False, pasta_dados=None, pasta_saida=None):
                 <div class="console-dot dot-red"></div>
                 <div class="console-dot dot-yellow"></div>
                 <div class="console-dot dot-green"></div>
-                <span style="margin-left: 10px; color: var(--console-muted); font-weight: 600; font-size: 0.85rem;">Terminal de Atualização (Ao Vivo)</span>
+                <span class="console-titulo">Terminal de Atualização (Ao Vivo)</span>
             </div>
             <div id="consoleBody" class="console-body" aria-live="polite"></div>
         </div>

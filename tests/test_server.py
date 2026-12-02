@@ -539,7 +539,7 @@ class TestRastreioRequestHandler(unittest.TestCase):
                 self.assertIn("Referrer-Policy: same-origin", cabecalhos)
                 self.assertIn(
                     "Content-Security-Policy: default-src 'self'; script-src 'self'; "
-                    "style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; "
+                    "style-src 'self'; img-src 'self' data:; connect-src 'self'; "
                     "font-src 'self'; frame-ancestors 'none'; object-src 'none'; "
                     "base-uri 'self'; form-action 'self'",
                     cabecalhos,
@@ -554,6 +554,9 @@ class TestRastreioRequestHandler(unittest.TestCase):
         self.assertEqual(diretivas["script-src"], "script-src 'self'")
         self.assertNotIn("unsafe-inline", diretivas["script-src"])
         self.assertNotIn("unsafe-eval", csp)
+        # Nenhuma diretiva aceita código ou estilo inline
+        self.assertNotIn("unsafe-inline", csp)
+        self.assertEqual(diretivas["style-src"], "style-src 'self'")
 
     def test_get_proxima_atualizacao(self):
         handler = DummyHandler(b"", "GET", "/proxima-atualizacao")

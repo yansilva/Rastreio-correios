@@ -3083,6 +3083,14 @@ b,
     }
 }
 
+/* Título do console de logs (antes um style="" no HTML: a CSP não aceita estilo inline) */
+.console-titulo {
+    margin-left: 10px;
+    color: var(--console-muted);
+    font-weight: 600;
+    font-size: 0.85rem;
+}
+
 /* Movimento reduzido: nada anima, nem as transições desta camada */
 @media (prefers-reduced-motion: reduce) {
     .dash-card,
