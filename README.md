@@ -17,7 +17,7 @@ Sistema automatizado em Python para consulta de rastreamento de encomendas, audi
 - **Painel Web Local:** Dashboard embutido com interface visual moderna, busca instantânea client-side por pedido/cliente/rastreio/cidade, filtros dinâmicos de status, modo escuro e atualização em tempo real (Server-Sent Events).
 - **Cotação e Comparação de Fretes:** Simulação e conferência de preços/prazos (SEDEX, PAC, Mini Envios) direto com a API dos Correios.
 - **Alertas Automatizados:** Geração de relatórios com alertas visuais e sonoros para divergências e prazos estendidos.
-- **Validação e Qualidade Contínua (CI):** Pipeline automatizado no GitHub Actions para cada push e pull request validando compilação, lint (Ruff) e testes em matriz Python 3.11 e 3.12.
+- **Validação e Qualidade Contínua (CI):** Pipeline automatizado no GitHub Actions para cada push e pull request validando compilação, lint (Ruff) e testes, com cobertura mínima de 80%, em matriz Python 3.11 e 3.12.
 
 ---
 
@@ -41,26 +41,34 @@ Rastreio-correios/
 ├── web/                     # Frontend estático modular (HTML, CSS e JavaScript)
 │   ├── css/
 │   │   ├── main.css         # Design tokens, variáveis CSS (:root / dark), tipografia e reset
-│   │   └── components.css   # Cards de status, tabela de atrasados, timeline, console SSE e toasts
+│   │   ├── components.css   # Cards de status, tabela de atrasados, timeline, console SSE e toasts
+│   │   └── frete.css        # Estilos próprios da página de Frete
+│   ├── fonts/               # Fonte Inter guardada, sem uso (o painel usa a fonte do sistema)
 │   └── js/
 │       ├── app.js           # Gerenciamento de tema claro/escuro e sistema Toast
-│       ├── dashboard.js     # Busca instantânea e filtros dinâmicos por status
+│       ├── dashboard.js     # Busca instantânea, filtros por status e grupo "aguardando postagem"
+│       ├── entregues.js     # Troca de semana na aba Entregues
+│       ├── frete.js         # Tema, busca e filtro de valor da página de Frete
 │       └── logs.js          # Streaming SSE de logs, cooldown e contagem regressiva
-├── tests/                   # Suíte de testes automatizados (143 testes mockados)
-│   ├── test_tiny.py         # Testes da camada Tiny ERP (11 testes)
-│   ├── test_correios.py     # Testes da camada Correios SRO (20 testes)
-│   ├── test_frete.py        # Testes da camada de Frete (67 testes)
-│   ├── test_server.py       # Testes da camada do Servidor (35 testes)
-│   └── test_frontend.py     # Testes dos assets web e integração de templates (7 testes)
+├── tests/                   # Suíte de testes automatizados e mockados (sem rede)
+│   ├── test_tiny.py         # Testes da camada Tiny ERP
+│   ├── test_correios.py     # Testes da camada Correios SRO
+│   ├── test_frete.py        # Testes da camada de Frete
+│   ├── test_server.py       # Testes da camada do Servidor
+│   ├── test_frontend.py     # Testes dos assets web e integração de templates
+│   ├── test_paginas_csp.py  # Garante páginas sem script ou estilo inline (CSP)
+│   └── test_*.py            # Demais testes: regras de status, cartões, entregues, demonstração, orquestração
 └── Arquivos/
-    ├── tiny/                # Pacote modular Tiny ERP (client, service, models, config)
-    ├── correios/            # Pacote modular Correios SRO (client, tracking, models)
+    ├── tiny/                # Pacote modular Tiny ERP (client, orders, models, config)
+    ├── correios/            # Pacote modular Correios SRO (client, tracking, cards, cache, models)
     ├── frete/               # Pacote modular Frete (client, service, report, models)
     ├── server/              # Pacote modular Servidor HTTP (config, security, handler, service)
     ├── servidor_rastreio.py # Fachada de compatibilidade do servidor
+    ├── executar_rastreio.py # Orquestrador do ciclo completo (Tiny, Correios e Frete)
     ├── consulta_correios.py # Orquestrador de rastreamento
     ├── consulta_frete.py    # Orquestrador de frete
     ├── tiny_rastreio.py     # Orquestrador de coleta do Tiny
+    ├── demo_data.py         # Demonstração com pedidos fictícios, sem credenciais
     └── ABRIR_PAINEL.sh      # Inicializador para sistemas Unix (Linux/macOS)
 ```
 
@@ -71,8 +79,8 @@ Rastreio-correios/
 - **Python 3.11 / 3.12**
 - **Requests** (consumo de APIs REST com timeout explícito)
 - **Python-dotenv** (gerenciamento seguro de configurações e credenciais)
-- **Pytest** e **unittest.mock** (136 testes automatizados rápidos e isolados)
-- **Pytest-cov** (relatórios de cobertura de código)
+- **Pytest** e **unittest.mock** (testes automatizados rápidos e isolados)
+- **Pytest-cov** (relatórios de cobertura de código; o CI exige no mínimo 80%)
 - **Ruff** (linter e formatador de código estático de alta performance)
 - **GitHub Actions** (integração contínua e validação automática em matriz multi-versão)
 - **HTML5 / CSS3 / JavaScript / SSE** (Dashboard local com streaming de logs em tempo real)
@@ -204,6 +212,11 @@ docker compose up -d --build
    ```bash
    python Arquivos/servidor_rastreio.py
    ```
+5. **Gerar a demonstração (pedidos fictícios, sem credenciais):**
+   ```bash
+   python Arquivos/demo_data.py
+   ```
+   As páginas saem com o rótulo "Modo Demonstração". Se o projeto já tiver dado real em `Arquivos/` (cache, CSV ou histórico de entregues), o comando recusa gravar na raiz, para não trocar o painel real por pedidos inventados. Nesse caso, indique uma pasta: `python Arquivos/demo_data.py <pasta>`.
 
 ---
 
@@ -220,6 +233,7 @@ python -m pytest tests/ -v
 ```bash
 python -m pytest tests/ --cov=Arquivos --cov-report=term-missing
 ```
+O CI roda o mesmo comando com `--cov-fail-under=80`: abaixo de 80% de cobertura, a validação falha.
 
 ### 3. Executar Análise Estática (Ruff)
 ```bash
@@ -236,7 +250,9 @@ python -m compileall Arquivos run.py tests
 ## 🔒 Segurança e Arquitetura
 
 - **Integração Contínua Segura:** O pipeline no GitHub Actions não requer e não armazena nenhuma credencial ou secret real, pois toda a suíte é executada sobre mocks.
-- **Proteção Anti-Path Traversal:** O servidor HTTP valida canonicamente os caminhos e bloqueia acesso a arquivos fora da raiz, arquivos ocultos (`.env`, `.git`) ou código-fonte (`.py`).
+- **Lista de Permissão e Anti-Path Traversal:** O servidor HTTP só entrega as páginas `.html` da raiz, o `alert_frete.js` e a pasta `web/`. Valida canonicamente os caminhos e bloqueia acesso a arquivos fora da raiz, arquivos ocultos (`.env`, `.git`) ou código-fonte (`.py`).
+- **Rede Local, Host e Origem:** Só clientes da rede local são atendidos, o cabeçalho `Host` precisa apontar para o servidor (anti DNS *rebinding*) e os POSTs conferem `Origin`/`Referer` (anti-CSRF). Não há CORS.
+- **Cabeçalhos de Segurança e CSP:** Toda resposta leva `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy` e uma Content-Security-Policy sem `'unsafe-inline'`. Por isso nenhuma página gerada tem script ou estilo inline, e o `tests/test_paginas_csp.py` garante isso.
 - **Sanitização de Streaming:** Tokens e chaves de API são interceptados e mascarados antes do envio ao navegador via SSE.
 - **Credenciais Seguras:** Nenhuma credencial trafega ou é gravada no versionamento.
 - Para detalhes arquiteturais completos, consulte [docs/architecture.md](docs/architecture.md).
