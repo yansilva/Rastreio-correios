@@ -285,5 +285,99 @@ class TestAvisoNaoApagaRetirada(unittest.TestCase):
         self.assertEqual(obj.aviso_texto, AVISO_PRAZO)
 
 
+class TestNaoEntregueGeraAviso(unittest.TestCase):
+    """"Tentativa de entrega não efetuada" e "não entregue" viram aviso, mas continuam sendo status."""
+
+    TEXTO_TENTATIVA = "Tentativa de entrega não efetuada"
+    TEXTO_NAO_ATENDIDO = "Objeto não entregue - carteiro não atendido"
+    TENTATIVA = {"codigo": "BDE", "tipo": "46", "descricao": TEXTO_TENTATIVA, "dtHrCriado": "2026-12-03T14:00:00"}
+    NAO_ATENDIDO = {"codigo": "BDE", "tipo": "20", "descricao": TEXTO_NAO_ATENDIDO, "dtHrCriado": "2026-12-03T14:00:00"}
+    SAIU = {
+        "codigo": "OEC",
+        "tipo": "01",
+        "descricao": "Objeto saiu para entrega ao destinatário",
+        "dtHrCriado": "2026-12-03T08:00:00",
+    }
+    LDI = {
+        "codigo": "LDI",
+        "tipo": "01",
+        "descricao": "Objeto aguardando retirada no endereço indicado",
+        "dtHrCriado": "2026-12-02T11:00:00",
+    }
+    POSTADO = {"codigo": "PO", "tipo": "01", "descricao": "Objeto postado", "dtHrCriado": "2026-11-30T10:00:00"}
+
+    @staticmethod
+    def _objeto(*eventos):
+        return TrackingService.processar_objeto("AE000000041BR", {"eventos": list(eventos)})
+
+    def test_tentativa_de_entrega_mostra_aviso_com_o_texto_dela(self):
+        obj = self._objeto(self.TENTATIVA, self.SAIU, self.POSTADO)
+        self.assertEqual(TrackingService.aviso_do_objeto(obj), self.TEXTO_TENTATIVA)
+        self.assertEqual(obj.aviso_data, "2026-12-03T14:00:00")
+
+    def test_pedido_com_tentativa_continua_em_transito(self):
+        obj = self._objeto(self.TENTATIVA, self.SAIU, self.POSTADO)
+        self.assertEqual(obj.status_categoria, "em_transito")
+        self.assertFalse(obj.is_entregue)
+        self.assertFalse(obj.is_devolvido)
+
+    def test_saiu_para_entrega_seguido_de_nao_entregue_deixa_de_ser_saida_e_tem_aviso(self):
+        obj = self._objeto(self.NAO_ATENDIDO, self.SAIU, self.POSTADO)
+        self.assertFalse(obj.saiu_para_entrega)
+        self.assertEqual(TrackingService.aviso_do_objeto(obj), self.TEXTO_NAO_ATENDIDO)
+
+    def test_nao_entregue_depois_da_retirada_desfaz_a_retirada_e_tem_aviso(self):
+        obj = self._objeto(self.NAO_ATENDIDO, self.LDI, self.POSTADO)
+        self.assertFalse(obj.is_retirada)
+        self.assertEqual(TrackingService.aviso_do_objeto(obj), self.TEXTO_NAO_ATENDIDO)
+
+    def test_entregue_depois_de_uma_tentativa_fica_sem_aviso(self):
+        entregue = {
+            "codigo": "BDE",
+            "tipo": "01",
+            "descricao": "Objeto entregue ao destinatário",
+            "dtHrCriado": "2026-12-04T09:00:00",
+        }
+        obj = self._objeto(entregue, self.TENTATIVA, self.POSTADO)
+        self.assertEqual(obj.status_categoria, "entregue")
+        self.assertEqual(TrackingService.aviso_do_objeto(obj), "")
+
+    def test_devolvido_depois_de_uma_tentativa_fica_sem_aviso(self):
+        devolvido = {
+            "codigo": "BDE",
+            "tipo": "23",
+            "descricao": "Objeto entregue ao remetente",
+            "dtHrCriado": "2026-12-04T09:00:00",
+        }
+        obj = self._objeto(devolvido, self.TENTATIVA, self.POSTADO)
+        self.assertEqual(obj.status_categoria, "devolvido")
+        self.assertEqual(TrackingService.aviso_do_objeto(obj), "")
+
+    def test_vale_o_aviso_mais_recente_entre_aviso_dos_correios_e_nao_entregue(self):
+        aviso = {"codigo": "FC", "tipo": "08", "descricao": AVISO_PRAZO, "dtHrCriado": "2026-12-03T16:00:00"}
+        mais_novo_o_aviso = self._objeto(aviso, self.TENTATIVA, self.POSTADO)
+        self.assertEqual(TrackingService.aviso_do_objeto(mais_novo_o_aviso), AVISO_PRAZO)
+        mais_nova_a_tentativa = self._objeto(self.TENTATIVA, aviso, self.POSTADO)
+        self.assertEqual(TrackingService.aviso_do_objeto(mais_nova_a_tentativa), self.TEXTO_TENTATIVA)
+
+    def test_prazo_de_retirada_encerrado_tambem_avisa(self):
+        encerrado = {
+            "codigo": "BDI",
+            "tipo": "26",
+            "descricao": "Objeto não entregue - prazo de retirada encerrado",
+            "dtHrCriado": "2026-12-03T10:00:00",
+        }
+        obj = self._objeto(encerrado, self.LDI, self.POSTADO)
+        self.assertEqual(TrackingService.aviso_do_objeto(obj), "Objeto não entregue - prazo de retirada encerrado")
+        self.assertEqual(obj.status_categoria, "em_transito")
+
+    def test_tentativa_sem_codigo_cai_no_texto(self):
+        sem_codigo = {"descricao": self.TEXTO_TENTATIVA, "dtHrCriado": "2026-12-03T14:00:00"}
+        obj = self._objeto(sem_codigo, self.SAIU, self.POSTADO)
+        self.assertEqual(TrackingService.aviso_do_objeto(obj), self.TEXTO_TENTATIVA)
+        self.assertFalse(obj.saiu_para_entrega)
+        self.assertEqual(obj.status_categoria, "em_transito")
+
+
 if __name__ == "__main__":
     unittest.main()

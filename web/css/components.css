@@ -3083,6 +3083,203 @@ b,
     }
 }
 
+/* Chip "N Atrasados": ícone e número pela escala de urgência do pedido mais grave (data-urgencia no chip).
+   Sem o atributo, vale o vermelho de sempre. O fundo tingido aparece só com o chip ativo. */
+.action-chip[data-filter="atrasado"][data-urgencia="baixa"]:not(.is-zero) .icon,
+.action-chip[data-filter="atrasado"][data-urgencia="baixa"]:not(.is-zero) strong {
+    color: var(--color-warning-text);
+}
+
+.action-chip[data-filter="atrasado"][data-urgencia="media"]:not(.is-zero) .icon,
+.action-chip[data-filter="atrasado"][data-urgencia="media"]:not(.is-zero) strong {
+    color: var(--color-high-text);
+}
+
+.action-chip[data-filter="atrasado"][data-urgencia="alta"]:not(.is-zero) .icon,
+.action-chip[data-filter="atrasado"][data-urgencia="alta"]:not(.is-zero) strong {
+    color: var(--color-danger);
+}
+
+.action-chip[data-filter="atrasado"][data-urgencia="baixa"].active {
+    background: var(--color-warning-bg);
+    border-color: var(--color-warning-text);
+}
+
+.action-chip[data-filter="atrasado"][data-urgencia="media"].active {
+    background: var(--color-high-bg);
+    border-color: var(--color-high-text);
+}
+
+.action-chip[data-filter="atrasado"][data-urgencia="alta"].active {
+    background: var(--color-danger-bg);
+    border-color: var(--color-danger);
+}
+
+/* Tabela de Pedidos Atrasados (só ela tem a coluna "Último Evento"), a partir de 641px: as nove colunas cabem nos 1040px do
+   contêiner. Último Evento ganha 220px; Dias e Ações ficam do tamanho do conteúdo; Cliente e Local quebram em 2 linhas. */
+@media (min-width: 641px) {
+    .table-wrapper table:has(td[data-label="Último Evento"]) th,
+    .table-wrapper table:has(td[data-label="Último Evento"]) td {
+        padding-left: 8px;
+        padding-right: 8px;
+    }
+
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Pedido"] {
+        white-space: nowrap;
+    }
+
+    /* Texto da tabela a 13px e selos mais enxutos: sem isso as nove colunas passam dos 1040px */
+    .table-wrapper table:has(td[data-label="Último Evento"]) {
+        font-size: 0.8125rem;
+    }
+
+    .table-wrapper table:has(td[data-label="Último Evento"]) .dias-badge {
+        font-size: 0.75rem;
+        padding: 4px 8px;
+    }
+
+    .table-wrapper table:has(td[data-label="Último Evento"]) .btn-copy {
+        padding: 6px 8px;
+        font-size: 0.8125rem;
+    }
+
+    /* O selo de Status ("Aguardando retirada") quebra em duas linhas em vez de alargar a coluna */
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Status"] .badge {
+        white-space: normal;
+        text-align: center;
+    }
+
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Cliente"] {
+        min-width: 114px;
+        max-width: 140px;
+    }
+
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Último Evento"] {
+        min-width: 220px;
+    }
+
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Local"] {
+        max-width: 100px;
+    }
+
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Dias"],
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Ações"] {
+        width: 1%;
+    }
+}
+
+/* Atrasados entre 641 e 1099px: o contêiner é mais estreito que os 1040px; a tabela cabe sem rolagem lateral porque as colunas
+   podem quebrar (rastreio, selo de dias, botão) e os rótulos e o Status ficam menores. Último Evento tem no mínimo 125px
+   (160px a partir de 900px) e quebra em duas linhas sem cortar. */
+@media (min-width: 641px) and (max-width: 1099px) {
+    .table-wrapper table:has(td[data-label="Último Evento"]) th,
+    .table-wrapper table:has(td[data-label="Último Evento"]) td {
+        white-space: normal;
+        padding-left: 6px;
+        padding-right: 6px;
+    }
+
+    .table-wrapper table:has(td[data-label="Último Evento"]) th {
+        font-size: 0.6875rem;
+        letter-spacing: 0.02em;
+    }
+
+    .table-wrapper table:has(td[data-label="Último Evento"]) .dias-badge {
+        white-space: normal;
+    }
+
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Rastreio"] code {
+        overflow-wrap: anywhere;
+    }
+
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Último Evento"] {
+        min-width: 125px;
+    }
+
+    /* O texto do evento quebra em quantas linhas precisar (sem o corte em 2 linhas com reticências) */
+    .table-wrapper table:has(td[data-label="Último Evento"]) .evento-texto {
+        display: block;
+        max-width: none;
+        -webkit-line-clamp: unset;
+    }
+
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Cliente"] {
+        min-width: 76px;
+    }
+
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Local"] {
+        max-width: 76px;
+    }
+
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Postagem"] {
+        font-size: 0.75rem;
+    }
+
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Status"] .badge {
+        padding: 2px 6px;
+        font-size: 0.6875rem;
+    }
+}
+
+@media (min-width: 900px) and (max-width: 1099px) {
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Último Evento"] {
+        min-width: 160px;
+    }
+}
+
+/* Até 799px nem isso basta: Postagem e Local saem (como já saem no celular). O cabeçalho não tem data-label,
+   então a posição vem do nth-child, com ou sem a coluna Cliente */
+@media (min-width: 641px) and (max-width: 799px) {
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Postagem"],
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Local"],
+    .table-wrapper table:has(td[data-label="Cliente"]):has(td[data-label="Último Evento"]) thead th:nth-child(4),
+    .table-wrapper table:has(td[data-label="Cliente"]):has(td[data-label="Último Evento"]) thead th:nth-child(7),
+    .table-wrapper table:not(:has(td[data-label="Cliente"])):has(td[data-label="Último Evento"]) thead th:nth-child(3),
+    .table-wrapper table:not(:has(td[data-label="Cliente"])):has(td[data-label="Último Evento"]) thead th:nth-child(6) {
+        display: none;
+    }
+}
+
+/* Atrasados no celular: o cartão de cada pedido com Status visível ganharia mais uma linha; Pedido|Dias e Rastreio|Status
+   dividem a linha, e Cliente e Ações ocupam a largura toda */
+@media (max-width: 640px) {
+    .table-wrapper table:has(td[data-label="Último Evento"]) tbody tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    .table-wrapper table:has(td[data-label="Último Evento"]) tbody td[data-label="Pedido"] { grid-column: 1; grid-row: 1; }
+    .table-wrapper table:has(td[data-label="Último Evento"]) tbody td[data-label="Dias"] { grid-column: 2; grid-row: 1; }
+    .table-wrapper table:has(td[data-label="Último Evento"]) tbody td[data-label="Cliente"] { grid-column: 1 / -1; grid-row: 2; }
+    .table-wrapper table:has(td[data-label="Último Evento"]) tbody td[data-label="Rastreio"] { grid-column: 1; grid-row: 3; }
+    .table-wrapper table:has(td[data-label="Último Evento"]) tbody td[data-label="Status"] { grid-column: 2; grid-row: 3; }
+    .table-wrapper table:has(td[data-label="Último Evento"]) tbody td[data-label="Ações"] { grid-column: 1 / -1; grid-row: 4; }
+}
+
+/* Compacta no desktop: selo, idade e botão ficam numa linha; a linha de atraso, o "Aviso" e o resto empilham logo abaixo do selo.
+   Sem isso, o cartão com atraso fica largo demais, a meta cai para a 2ª linha do cabeçalho e o selo muda de lugar */
+@media (min-width: 641px) {
+    .orders-list.is-compact .order-meta {
+        display: grid;
+        grid-template-columns: auto auto auto;
+        justify-content: end;
+        align-items: center;
+        gap: 4px 12px;
+    }
+
+    .orders-list.is-compact .order-meta > .badge:first-child { grid-column: 1; grid-row: 1; }
+    .orders-list.is-compact .order-meta > .order-age { grid-column: 2; grid-row: 1; }
+    .orders-list.is-compact .order-meta > .btn-copy { grid-column: 3; grid-row: 1; }
+
+    .orders-list.is-compact .order-meta > .order-atraso,
+    .orders-list.is-compact .order-meta > .badge-aviso,
+    .orders-list.is-compact .order-meta > .badge-divergencia,
+    .orders-list.is-compact .order-meta > .order-tiny-status {
+        grid-column: 1 / -1;
+        justify-self: start;
+    }
+}
+
 /* Título do console de logs (antes um style="" no HTML: a CSP não aceita estilo inline) */
 .console-titulo {
     margin-left: 10px;

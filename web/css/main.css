@@ -263,6 +263,22 @@ h1 {
     box-shadow: inset 0 -2px 0 var(--color-primary);
 }
 
+/* Contagem de atrasados na aba (DESIGN.md): bolha de 12px peso 600, fundo e texto de perigo, raio cheio.
+   Fica no main.css porque o menu aparece em todas as páginas, inclusive o Frete (que não carrega o components.css) */
+.atrasados-count {
+    display: inline-block;
+    min-width: 20px;
+    padding: 0 6px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 20px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-danger);
+    background: var(--color-danger-bg);
+    border-radius: var(--radius-full);
+}
+
 /* Celular: uma faixa de 44px, fixa no topo ao rolar, com as três abas numa linha só.
    Os ícones saem para caber; o rótulo continua e o alvo tem 44px de altura. */
 @media (max-width: 640px) {

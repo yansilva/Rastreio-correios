@@ -250,13 +250,16 @@ def zero(numero: int) -> str:
     return " is-zero" if numero == 0 else ""
 
 
-def faixa_acao(atrasados: int, retiradas: int, avisos: int = 0) -> str:
+def faixa_acao(atrasados: int, retiradas: int, avisos: int = 0, dias_max_atraso: int = 0) -> str:
     """Faixa de ação: 'Precisam de ação' com os chips quando há atraso ou retirada; sem isso, uma linha calma.
 
     Aviso não pede ação: com só aviso, a faixa é a linha calma e o chip "Com aviso" fica ao lado dela.
+    O chip de atrasados leva data-urgencia (alta, media ou baixa) do pedido mais atrasado, na escala de urgencia_atraso.
     """
 
-    def chip(filtro: str, icone: str, titulo: str, numero: int, rotulo: str, curto: str = "") -> str:
+    def chip(
+        filtro: str, icone: str, titulo: str, numero: int, rotulo: str, curto: str = "", urgencia: str = ""
+    ) -> str:
         # Com rótulo curto, o longo fica num trecho que o CSS esconde no celular (sr-only): o leitor de tela lê o nome completo
         if curto:
             texto = (
@@ -265,8 +268,9 @@ def faixa_acao(atrasados: int, retiradas: int, avisos: int = 0) -> str:
             )
         else:
             texto = rotulo
+        attr_urgencia = f' data-urgencia="{urgencia}"' if urgencia else ""
         return (
-            f'<button type="button" class="action-chip{zero(numero)}" data-filter="{filtro}" title="{titulo}">'
+            f'<button type="button" class="action-chip{zero(numero)}" data-filter="{filtro}"{attr_urgencia} title="{titulo}">'
             f'<svg class="icon icon-{icone}" aria-hidden="true" focusable="false"><use href="#i-{icone}"></use></svg>'
             f"<strong>{numero}</strong> {texto}</button>"
         )
@@ -289,7 +293,10 @@ def faixa_acao(atrasados: int, retiradas: int, avisos: int = 0) -> str:
     return (
         '<section class="action-strip" aria-label="Pedidos que precisam de ação">'
         '<span class="action-strip-title">Precisam de ação</span>'
-        + chip("atrasado", "clock", DESCRICAO_STATUS["atrasado"], atrasados, "Atrasados")
+        + chip(
+            "atrasado", "clock", DESCRICAO_STATUS["atrasado"], atrasados, "Atrasados",
+            urgencia=urgencia_atraso(dias_max_atraso)[0].removeprefix("urgencia-") if atrasados > 0 else "",
+        )
         + chip("aguardando_retirada", "building", DESCRICAO_STATUS["aguardando_retirada"], retiradas, "Aguardando retirada", "Retirada")
         + chip_aviso
         + "</section>"

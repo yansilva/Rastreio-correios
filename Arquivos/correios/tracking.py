@@ -11,8 +11,8 @@ logger = logging.getLogger("correios.tracking")
 
 # Textos reais de retirada na agência
 _RETIRADA_REAL = re.compile(r"AGUARDANDO RETIRADA|PARA RETIRADA")
-# "Objeto não entregue - ..." contém ENTREGUE, mas não é entrega
-_NAO_ENTREGUE = re.compile(r"N[ÃA]O ENTREGUE")
+# "Objeto não entregue - ..." contém ENTREGUE, mas não é entrega; "Tentativa de entrega não efetuada" também falhou
+_NAO_ENTREGUE = re.compile(r"N[ÃA]O ENTREGUE|TENTATIVA DE ENTREGA")
 
 # Eventos que avisam sem mudar o status. Lista explícita, vinda do cache atual:
 # - "Sua entrega ou retirada nos Correios pode levar mais tempo do que o previsto" (FC/08)
@@ -33,6 +33,7 @@ _MARCAS_POR_CODIGO: dict[str, frozenset[str]] = {
     "BDE/04": frozenset({"nao_entregue"}),
     "BDE/06": frozenset({"nao_entregue"}),
     "BDE/20": frozenset({"nao_entregue"}),
+    "BDE/46": frozenset({"nao_entregue"}),  # tentativa de entrega não efetuada
     "BDE/98": frozenset({"nao_entregue"}),
     "BDI/26": frozenset({"nao_entregue"}),  # não entregue: prazo de retirada encerrado
     "BDE/19": frozenset({"aviso"}),  # inconsistências no endereçamento
@@ -129,8 +130,10 @@ class TrackingService:
             if "aviso" not in marcas and saiu_decidido is None:
                 saiu_decidido = "saiu_para_entrega" in marcas
 
-            # Aviso mais recente (a lista vem do mais novo para o mais antigo)
-            if not objeto.aviso_texto and "aviso" in marcas:
+            # Aviso mais recente (a lista vem do mais novo para o mais antigo): os avisos dos Correios e os
+            # "não entregue" (inclui tentativa de entrega e prazo de retirada encerrado). O "não entregue"
+            # continua sendo status, sem a marca "aviso": por isso ainda desfaz a saída e a retirada
+            if not objeto.aviso_texto and ("aviso" in marcas or "nao_entregue" in marcas):
                 objeto.aviso_texto = evento.descricao
                 objeto.aviso_data = evento.dt_hr_criado
 

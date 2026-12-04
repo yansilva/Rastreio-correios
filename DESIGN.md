@@ -252,7 +252,6 @@ Coluna central de 1040px, com 24px de margem lateral no desktop e 12px no celula
 - Espaço entre blocos: 12px (cartões entre si), 16px (busca → filtros → lista), 20px (cabeçalho → conteúdo). Escala de espaçamento: 4, 8, 12, 16, 20, 24px.
 - Cartões: 14×16px de espaço interno. Linha de tabela: 44px no desktop. Alvos: 32–40px no desktop, 44px no celular.
 - Cartões de resumo em grade de 4 colunas (desktop); no celular, faixa de 4 colunas com o número acima de um rótulo de 12px, alinhados pelo topo (`justify-content: flex-start`), com 8×4px de espaço interno.
-- A faixa de filtros nunca quebra linha: rola na horizontal quando não cabe.
 - O contador de pedidos (`#filterCount`) fica à direita da busca, na mesma linha (`.search-row`).
 
 ## Elevation & Depth
@@ -295,22 +294,36 @@ Bordas sempre de 1px. A timeline usa trilho de 3px em `--color-border`. Nenhum a
 - **Style:** abas sublinhadas, sem borda nem pílula. Texto Tinta Discreta, 13px peso 500, 40px de altura, 0×12px, raio 0. Ícone de 16px à esquerda, na cor do texto.
 - **Aba atual:** texto Tinta, peso 600, e sublinhado de 2px em Azul Ação (`box-shadow: inset 0 -2px 0 var(--color-primary)`). Sem fundo.
 - **Hover:** texto Tinta e fundo Superfície 2.
-- **Contagem de atrasados (`.atrasados-count`):** bolha de 12px peso 600, fundo `--color-danger-bg`, texto `--color-danger`, raio cheio; só com valor > 0 e só nas páginas que recebem a contagem (o frete não recebe).
+- **Contagem de atrasados (`.atrasados-count`, valores fechados na 24ª crítica, 2026-12-04):** só com valor > 0 e só nas páginas que recebem a contagem. Até a 24ª ela não tinha regra no CSS e aparecia como texto solto.
+  - Bolha: `display: inline-flex`, centralizada; `min-width: 18px`, `height: 18px`, `padding: 0 6px`, `margin-left: 6px`; raio cheio (`--radius-full`); sem borda.
+  - Texto: 12px peso 600, `tabular-nums`, `line-height: 1`.
+  - Cor: a mesma família do chip de atrasados, pelo mesmo `data-urgencia` no `<span>` (`baixa` → `--color-warning-text` sobre `--color-warning-bg`; `media` → `--color-high-text` sobre `--color-high-bg`; `alta` → `--color-danger` sobre `--color-danger-bg`). Sem o atributo (página que só recebe o número), usa a família âmbar. Contraste: os pares dos selos (claro 6,37/6,38/5,30:1).
+  - Na aba ativa, a bolha não muda. No celular (abas sem ícone), igual.
 - **Celular (até 640px):** nav fora do `<header>`, `position: sticky` no topo, fundo Superfície e borda inferior de 1px; quatro abas numa linha, sem ícones, 44px de altura, 13px.
 
 ### Faixa de ação (`.action-strip`)
 - Fundo Superfície, borda `--color-border`, raio de 10px, 8×12px de espaço interno. Título "Precisam de ação" em Secondary, Tinta Discreta, sem caixa-alta.
-- **Borda sempre neutra** (decisão de 2026-11-24, 17ª crítica): a faixa nunca fica com borda vermelha, nem com atraso. Quem mostra a urgência é o chip de atraso, com ícone e número em vermelho. Uma borda de alarme no contêiner repete o chip e, quando fica fixa, dá alarme falso (acontecia com 0 atrasados).
+- **Borda sempre neutra** (decisão de 2026-11-24, 17ª crítica): a faixa nunca fica com borda vermelha, nem com atraso. Quem mostra a urgência é o chip de atraso, com ícone e número na cor do nível mais grave (ver "Chip de atrasados pelo pior nível"). Uma borda de alarme no contêiner repete o chip e, quando fica fixa, dá alarme falso (acontecia com 0 atrasados).
 - **Chips (`.action-chip`), todos no mesmo molde contornado:**
   - fundo transparente, borda de 1px `--color-border-strong`, raio de 6px;
   - rótulo em Secondary (13px, peso 500, Tinta);
   - número em 13px, peso 600, tabular;
   - altura de 38px no desktop (aceita pelo coordenador) e 44px no celular.
-- **Cor só no ícone e no número:** vermelho (`--color-danger`) no atraso, âmbar (`--color-warning-text`) na retirada e roxo (`--color-purple-text`) no aviso.
+- **Cor só no ícone e no número:** o atraso na cor do nível mais grave presente (ver abaixo), âmbar (`--color-warning-text`) na retirada e roxo (`--color-purple-text`) no aviso.
   - Zerado: Tinta Sutil e borda tracejada.
   - Nenhum chip tem fundo tingido em repouso, para a informação (aviso) não pesar mais que a urgência (atraso).
+- **Chip de atrasados pelo pior nível** (24ª crítica, aprovado pelo usuário em 2026-12-04; substitui o "sempre vermelho"). Com 7 atrasados todos em Atenção, o chip vermelho prometia um Crítico que não existia. O backend põe no botão `.action-chip[data-filter="atrasado"]` o atributo `data-urgencia`, calculado pelo atrasado mais grave da lista:
+  | `data-urgencia` | Quando | Ícone e número | Fundo e borda do estado ativo |
+  |---|---|---|---|
+  | `baixa` | só Atenção (3–4 dias) | `--color-warning-text` | `--color-warning-bg`, borda `--color-warning-text` |
+  | `media` | algum Alto (5–6 dias), nenhum Crítico | `--color-high-text` | `--color-high-bg`, borda `--color-high-text` |
+  | `alta` | algum Crítico (7+ dias) | `--color-danger` | `--color-danger-bg`, borda `--color-danger` |
+  - Sem atrasados, o chip fica zerado e sem o atributo (The Zero Is Calm Rule).
+  - O rótulo "Atrasados" continua em Tinta, também no estado ativo. Contraste do número sobre o fundo ativo, claro: 6,37:1 (âmbar), 6,38:1 (laranja) e 5,30:1 (vermelho), os mesmos pares dos selos; no escuro, os mesmos pares dos selos, todos ≥ 4,5:1 (âmbar medido: 8,63:1). Em repouso, sobre a Superfície, o vermelho mediu 6,47:1 (claro) e 6,32:1 (escuro); o QA mede o âmbar e o laranja em repouso nos dois temas.
+  - O `title` continua "Mais de 3 dias em trânsito desde a postagem."; a cor não é o único sinal, porque o nível aparece em cada cartão.
 - **Ativo:** fundo tingido da família do chip, com borda na cor do texto.
-  - O atraso e a retirada seguem o Azul Ação de hoje (`--color-primary-light` e `--color-primary`).
+  - O atraso usa a família do seu `data-urgencia` (tabela acima).
+  - A retirada usa `--color-warning-bg` e borda `--color-warning-text`.
   - O aviso usa `--color-purple-bg` e borda `--color-purple-text`.
   - Hover: fundo Superfície 2.
 - **Calma:** "Nada atrasado nem aguardando retirada" numa linha, fundo `--color-success-bg`, texto `--color-success-text`, ícone de check, 8×12px.
@@ -352,8 +365,20 @@ Bordas sempre de 1px. A timeline usa trilho de 3px em `--color-border`. Nenhum a
 - **Encerrados (`.order-closed`):** título em Tinta Discreta, no fim da lista.
 - A ordem por urgência, o "Tiny desatualizado" e o histórico em `<details class="order-history">` continuam.
 
+### Página Atrasados (`pedidos_atrasados.html`, revista na 24ª crítica, 2026-12-04)
+Aprovado pelo usuário. Com os primeiros atrasados reais, a página mostrava "Em trânsito" para as retiradas (43530, 43449), e no celular o status sumia.
+- **Status:** o mesmo do Painel, como selo, não como texto solto. `aguardando_retirada` → `badge badge-yellow` "Aguardando retirada"; em trânsito → `badge-blue`; saiu para entrega → `badge-teal`; devolvido → `badge-purple`. Quem escreve é o backend (`_linha_de_atrasado`).
+- **Celular (≤640px):** a célula Status deixa de ser `.col-secundaria` e aparece no cartão logo depois de "Dias", com o rótulo "Status". Assim, a retirada atrasada mostra "4 dias · Atenção" e "Aguardando retirada". Último Evento, Postagem e Local continuam secundários.
+- **Colunas no desktop:** "Último Evento" é a coluna que explica o atraso e fica com o maior espaço: `min-width: 220px`, texto inteiro, quebrando linha, sem reticências nem `line-clamp`. "Dias", "Status" e "Ações" ficam do tamanho do conteúdo (`width: 1%; white-space: nowrap`). Em 1440px, antes: Último Evento 115px e cortado, Dias 153px, Ações 156px, linha de 113px.
+- Totais (Total, Crítico, Alto, Atenção) e escala de cores continuam iguais.
+
 ### Aviso dos Correios (`.order-aviso`, definido em 2026-11-24)
 Evento informativo dos Correios, como "Sua entrega ou retirada nos Correios pode levar mais tempo do que o previsto". **Não é status:** o selo de status continua o real (por exemplo, Em trânsito), e o aviso é uma informação a mais. Aparece enquanto o objeto não foi entregue. Em pedido entregue ou devolvido, não aparece.
+- **Tentativa de entrega sem sucesso também gera aviso** (24ª crítica, aprovado pelo usuário em 2026-12-04). Os eventos "não entregue", como "Tentativa de entrega não efetuada" e "Objeto não entregue - carteiro não atendido", passam a gerar o aviso, com a linha roxa, o selo curto "Aviso" e o filtro "Com aviso". O texto do aviso é o do próprio evento, com o local se houver. Motivo: com o selo "Em trânsito" e a descrição "Objeto postado, a caminho do destinatário", o operador não via que a entrega falhou (43475, 43589 e 43568 em 04/12).
+  - O status continua "Em trânsito".
+  - Um "não entregue" depois de "Saiu para entrega" continua desfazendo a saída: o pedido volta a "Em trânsito", com o aviso.
+  - Como os outros avisos, aparece enquanto o objeto não foi entregue; em entregue ou devolvido, não aparece.
+  - Se o pedido estiver atrasado, a regra do atraso não muda: o selo de atraso continua, e o aviso vem na linha roxa (ou no selo curto "Aviso").
 - **Cor:** família roxa (`--color-purple-text`, `--color-purple-bg`, `--color-purple-border`). Não use âmbar, laranja nem vermelho, que são da escala de urgência. O azul (info) também fica de fora, porque o status que mais acompanha o aviso é "Em trânsito", que já é azul, e os dois virariam uma coisa só. O roxo também é o do "Devolvido", mas a forma é outra: no cartão, o aviso é uma linha com rótulo, não um selo, e não aparece em devolvido.
 - **Contraste (AA):**
   - Claro: #7e22ce sobre #f3e8ff dá 5,92:1, e sobre branco dá 6,98:1.

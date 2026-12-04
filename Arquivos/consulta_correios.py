@@ -22,6 +22,7 @@ from correios import (
 from correios.cache import carregar_cache, gravar_texto, salvar_cache
 from correios.cards import (
     PRIORIDADE_STATUS,
+    ROTULO_SELO,
     bloco_descricoes_status,
     chave_selo,
     data_curta,
@@ -164,11 +165,19 @@ def _versao_assets() -> int:
 
 
 def montar_dashboard(
-    *, atrasados: int, retiradas: int, avisos: int, nao_enviados: int, em_transito: int, entregues: int, devolvidos: int
+    *,
+    atrasados: int,
+    retiradas: int,
+    avisos: int,
+    nao_enviados: int,
+    em_transito: int,
+    entregues: int,
+    devolvidos: int,
+    dias_max_atraso: int = 0,
 ) -> str:
     """Faixa de ação e cartões de resumo do painel."""
     return f"""
-        {faixa_acao(atrasados, retiradas, avisos)}
+        {faixa_acao(atrasados, retiradas, avisos, dias_max_atraso)}
         <div class="dashboard">
             <div class="dash-card{zero(nao_enviados)}">
                 <div class="dash-icon dash-icon-slate"><svg class="icon icon-inbox" aria-hidden="true" focusable="false"><use href="#i-inbox"></use></svg></div>
@@ -203,19 +212,29 @@ def montar_dashboard(
         """
 
 
+def _status_do_atrasado(objeto, status_do_atraso: str) -> str:
+    """Status mostrado na tabela de Atrasados, na mesma precedência do selo do painel: retirada, saiu, o resto."""
+    if objeto.is_retirada and status_do_atraso != "devolvido":
+        return "aguardando_retirada"
+    if objeto.saiu_para_entrega:
+        return "saiu_para_entrega"
+    return status_do_atraso
+
+
 def _linha_de_atrasado(item: dict, tem_cliente: bool, tem_status: bool) -> str:
     """Linha da tabela de atrasados. Tudo que vem do Tiny e dos Correios sai escapado."""
     dias = item["dias_transito"]
     # A cor de urgência vai no badge de dias; o rótulo (Crítico, Alto, Atenção) fica no próprio texto
     urgencia_class, urgencia_rotulo = urgencia_atraso(dias)
 
-    status_label = {
-        "em_transito": "Em trânsito",
-        "devolvido": "Devolvido",
-        "saiu_para_entrega": "Saiu para entrega",
-    }.get(item["status"], item["status"])
+    # Mesmo rótulo e mesma cor de selo do painel; a célula fica visível no celular (diz se espera retirada)
+    status_label, classe_selo = ROTULO_SELO.get(item["status"], (str(item["status"]), "badge-neutral"))
     td_cliente = f'<td data-label="Cliente">{escape(item.get("cliente", ""))}</td>' if tem_cliente else ""
-    td_status = f'<td data-label="Status" class="col-secundaria">{escape(status_label)}</td>' if tem_status else ""
+    td_status = (
+        f'<td data-label="Status"><span class="badge {classe_selo}">{escape(status_label)}</span></td>'
+        if tem_status
+        else ""
+    )
     evento_completo = escape(str(item["ultimo_evento"]), quote=True)
 
     # Mesmo contrato do cartão: data-aviso="1" na linha e .order-aviso-texto na célula do evento
@@ -253,7 +272,7 @@ def montar_pagina_atrasados(atrasados_data: list[dict], momento_dados: datetime)
     th_cliente = '<th scope="col">Cliente</th>' if tem_cliente else ""
     # A coluna Status só aparece quando há mistura de status (hoje todos são "Em trânsito")
     tem_status = len({x["status"] for x in atrasados_data}) > 1
-    th_status = '<th scope="col" class="col-secundaria">Status</th>' if tem_status else ""
+    th_status = '<th scope="col">Status</th>' if tem_status else ""
     rows_html = "".join(_linha_de_atrasado(item, tem_cliente, tem_status) for item in atrasados_data)
 
     if total_atrasados > 0:
@@ -607,7 +626,7 @@ def processar(usar_cache=False, pasta_dados=None, pasta_saida=None):
                         "dias_transito": atraso.dias_transito,
                         "ultimo_evento": atraso.ultimo_evento,
                         "ultimo_local": atraso.ultimo_local,
-                        "status": "saiu_para_entrega" if obj_classificado.saiu_para_entrega else atraso.status,
+                        "status": _status_do_atrasado(obj_classificado, atraso.status),
                         "aviso": aviso,
                     }
                 )
@@ -730,6 +749,7 @@ def processar(usar_cache=False, pasta_dados=None, pasta_saida=None):
         # Monta o dashboard de resumo
         dashboard_html = montar_dashboard(
             atrasados=len(atrasados_data),
+            dias_max_atraso=max((item["dias_transito"] for item in atrasados_data), default=0),
             retiradas=retiradas_count,
             avisos=avisos_count,
             nao_enviados=nao_enviados_count,
