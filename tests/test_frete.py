@@ -1202,9 +1202,9 @@ class TestChamadasTinyDoFrete(unittest.TestCase):
             consulta_frete, "FreteService"
         ), patch.object(consulta_frete, "FreteReportGenerator", return_value=report), patch.object(
             consulta_frete, "ler_contagem_atrasados", return_value=None
-        ), self._silencio():
+        ), patch.object(consulta_frete, "ler_urgencia_atrasados", return_value=""), self._silencio():
             consulta_frete.processar()
-        report.gerar_html.assert_called_once_with([], atrasados=None)
+        report.gerar_html.assert_called_once_with([], atrasados=None, urgencia="")
 
 
 class TestFreteExceptions(unittest.TestCase):

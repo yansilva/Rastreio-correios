@@ -274,9 +274,20 @@ h1 {
     line-height: 20px;
     text-align: center;
     font-variant-numeric: tabular-nums;
+    /* Cor do nível mais grave (data-urgencia, o mesmo do chip da faixa). Sem o atributo: âmbar */
+    color: var(--color-warning-text);
+    background: var(--color-warning-bg);
+    border-radius: var(--radius-full);
+}
+
+.atrasados-count[data-urgencia="media"] {
+    color: var(--color-high-text);
+    background: var(--color-high-bg);
+}
+
+.atrasados-count[data-urgencia="alta"] {
     color: var(--color-danger);
     background: var(--color-danger-bg);
-    border-radius: var(--radius-full);
 }
 
 /* Celular: uma faixa de 44px, fixa no topo ao rolar, com as três abas numa linha só.

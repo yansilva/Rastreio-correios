@@ -249,7 +249,9 @@ class TestTabelaDeAtrasados(unittest.TestCase):
         linhas = [linha for linha in re.findall(r"<tr[^>]*>.*?</tr>", tabela, re.S) if "AE000000941BR" in linha]
         self.assertEqual(len(linhas), 1)
         self.assertIn('data-aviso="1"', linhas[0].split(">", 1)[0])
-        self.assertIn(f'<span class="order-aviso-texto">{AVISO_PRAZO}</span>', linhas[0])
+        # O aviso é o próprio último evento: a linha mostra só o selo curto, sem repetir o texto
+        self.assertIn(f'<span class="badge badge-purple badge-aviso" title="{AVISO_PRAZO}">Aviso</span>', linhas[0])
+        self.assertNotIn("order-aviso-texto", linhas[0])
 
 
 class TestAvisoNaoApagaRetirada(unittest.TestCase):

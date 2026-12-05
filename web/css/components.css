@@ -3070,8 +3070,8 @@ b,
         margin-left: auto;
     }
 
-    /* Abaixo da primeira linha, na ordem do HTML: atraso (linha toda, sem fundo), depois Aviso, divergência e Tiny */
-    .orders-list.is-compact .order-meta > .order-atraso,
+    /* A linha de atraso (linha toda, sem fundo) vem logo depois do selo, na ordem do HTML: selo, atraso, idade, botão.
+       Aviso, divergência e Tiny vão para o fim */
     .orders-list.is-compact .order-meta > .badge-aviso,
     .orders-list.is-compact .order-meta > .badge-divergencia,
     .orders-list.is-compact .order-meta > .order-tiny-status {

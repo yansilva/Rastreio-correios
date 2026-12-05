@@ -45,7 +45,7 @@ from correios.cards import (
 from correios.exceptions import CorreiosAuthError, CorreiosError
 from correios.icons import ICON_SPRITE
 from correios.models import EventoRastreio
-from correios.navegacao import ferramentas_html, nav_html, salvar_contagem_atrasados
+from correios.navegacao import ferramentas_html, nav_html, nivel_urgencia, salvar_contagem_atrasados
 from correios.pagina_entregues import gerar_pagina_entregues
 from correios.retirada import botao_copiar_endereco, retirada_curta_html
 from correios.tracking import marcas_do_evento
@@ -244,7 +244,16 @@ def _linha_de_atrasado(item: dict, tem_cliente: bool, tem_status: bool) -> str:
 
     # Mesmo contrato do cartão: data-aviso="1" na linha e .order-aviso-texto na célula do evento
     attr_aviso = ' data-aviso="1"' if item.get("aviso") else ""
-    aviso_html = f'<span class="order-aviso-texto">{escape(item["aviso"])}</span>' if item.get("aviso") else ""
+    aviso_html = ""
+    if item.get("aviso"):
+        aviso_txt = str(item["aviso"])
+        if aviso_txt.strip().casefold() in str(item["ultimo_evento"]).casefold():
+            # O aviso é o próprio último evento: o texto já está na célula, então só o selo curto (como na Tabela)
+            aviso_html = (
+                f'<span class="badge badge-purple badge-aviso" title="{escape(aviso_txt, quote=True)}">Aviso</span>'
+            )
+        else:
+            aviso_html = f'<span class="order-aviso-texto">{escape(aviso_txt)}</span>'
     return f"""
             <tr class="{urgencia_class}"{attr_aviso}>
                 <td data-label="Pedido"><strong>#{escape(str(item["pedido"]))}</strong></td>
@@ -356,7 +365,7 @@ def montar_pagina_atrasados(atrasados_data: list[dict], momento_dados: datetime)
                 <div class="meta">Pedidos com mais de 3 dias em trânsito · Dados de {data_curta_atrasados}</div>
             </div>
         </header>
-        {nav_html('atrasados', total_atrasados)}
+        {nav_html('atrasados', total_atrasados, nivel_urgencia(max((i["dias_transito"] for i in atrasados_data), default=0)))}
 {ferramentas_html(False)}
 
         <main id="conteudo" tabindex="-1">
@@ -754,9 +763,11 @@ def processar(usar_cache=False, pasta_dados=None, pasta_saida=None):
         print(f"\nRelatório gerado. Entregues: {entregues_count} | Devolvidos: {devolvidos_count}")
 
         # Monta o dashboard de resumo
+        dias_max_atraso = max((item["dias_transito"] for item in atrasados_data), default=0)
+        urgencia_atrasados = nivel_urgencia(dias_max_atraso)
         dashboard_html = montar_dashboard(
             atrasados=len(atrasados_data),
-            dias_max_atraso=max((item["dias_transito"] for item in atrasados_data), default=0),
+            dias_max_atraso=dias_max_atraso,
             retiradas=retiradas_count,
             avisos=avisos_count,
             nao_enviados=nao_enviados_count,
@@ -774,7 +785,7 @@ def processar(usar_cache=False, pasta_dados=None, pasta_saida=None):
             hora_dados=data_dados[11:16],
             dashboard=dashboard_html,
             content="".join(orders_html) or LISTA_VAZIA_HTML,
-            nav_painel=nav_html("painel", len(atrasados_data)),
+            nav_painel=nav_html("painel", len(atrasados_data), urgencia_atrasados),
             ferramentas=ferramentas_html(True),
             versao_cache=_versao_assets(),
             descricoes_status=bloco_descricoes_status(),
@@ -795,7 +806,7 @@ def processar(usar_cache=False, pasta_dados=None, pasta_saida=None):
         total_atrasados = len(atrasados_data)
         # A página de Frete mostra o mesmo número na aba Atrasados
         # Pasta lida no momento da chamada (como o cache), para os testes poderem desviar a gravação
-        salvar_contagem_atrasados(pasta_dados, total_atrasados)
+        salvar_contagem_atrasados(pasta_dados, total_atrasados, urgencia_atrasados)
 
         caminho_atrasados = os.path.join(pasta_projeto, RELATORIO_ATRASADOS)
         gravar_texto(caminho_atrasados, montar_pagina_atrasados(atrasados_data, momento_dados))
@@ -806,7 +817,10 @@ def processar(usar_cache=False, pasta_dados=None, pasta_saida=None):
 
         # Página da aba Entregues (semana atual e anterior), a partir do histórico já salvo
         try:
-            gerar_pagina_entregues(historico, agora, pasta_projeto, dados_em=momento_dados, atrasados=len(atrasados_data))
+            gerar_pagina_entregues(
+                historico, agora, pasta_projeto, dados_em=momento_dados, atrasados=len(atrasados_data),
+                urgencia=urgencia_atrasados,
+            )
         except Exception as exc:
             print(f"Aviso: não foi possível gerar a página Entregues ({exc}).")
 

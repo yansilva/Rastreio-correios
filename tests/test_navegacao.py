@@ -31,7 +31,7 @@ ARQUIVO_DA_ABA = {chave: arquivo for chave, arquivo, _, _ in ABAS}
 def _normalizar(nav: str) -> str:
     """Estrutura do menu sem a marca da aba ativa e sem a contagem de atrasados."""
     sem_ativa = nav.replace(' active" aria-current="page"', '"')
-    return re.sub(r' <span class="atrasados-count">\d+</span>', "", sem_ativa)
+    return re.sub(r' <span class="atrasados-count"[^>]*>\d+</span>', "", sem_ativa)
 
 
 def _nav_da_pagina(html: str) -> str:

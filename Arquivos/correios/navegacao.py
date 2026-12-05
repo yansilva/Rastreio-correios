@@ -9,6 +9,7 @@ import json
 import logging
 import os
 
+from correios.cards import urgencia_atraso
 from correios.icons import icone
 
 logger = logging.getLogger("correios.navegacao")
@@ -53,32 +54,56 @@ def ferramentas_html(com_consulta: bool) -> str:
     return tema + consulta + "            </div>"
 
 
-def salvar_contagem_atrasados(pasta: str, total: int) -> None:
-    """Grava a contagem de atrasados que o painel mostra (mesma fonte do número das outras abas)."""
+NIVEIS_URGENCIA = ("baixa", "media", "alta")
+
+
+def nivel_urgencia(dias_max_atraso: int) -> str:
+    """Nível do atrasado mais grave ('baixa', 'media' ou 'alta', pela escala de urgencia_atraso); '' sem atraso."""
+    if dias_max_atraso <= 0:
+        return ""
+    return urgencia_atraso(dias_max_atraso)[0].removeprefix("urgencia-")
+
+
+def salvar_contagem_atrasados(pasta: str, total: int, urgencia: str = "") -> None:
+    """Grava a contagem de atrasados que o painel mostra e o nível do mais grave (mesma fonte das outras abas)."""
+    dados: dict[str, int | str] = {"atrasados": total}
+    if urgencia in NIVEIS_URGENCIA:
+        dados["urgencia"] = urgencia
     try:
         with open(os.path.join(pasta, CONTAGEM_ARQUIVO), mode="w", encoding="utf-8") as arquivo:
-            json.dump({"atrasados": total}, arquivo)
+            json.dump(dados, arquivo)
     except OSError as exc:
         logger.warning("Não foi possível gravar a contagem de atrasados (%s).", exc)
 
 
-def ler_contagem_atrasados(pasta: str) -> int | None:
-    """Última contagem gravada pelo painel; None quando não existe ou é inválida (a aba sai sem número)."""
+def _ler_dados_da_contagem(pasta: str) -> dict:
     try:
         with open(os.path.join(pasta, CONTAGEM_ARQUIVO), encoding="utf-8") as arquivo:
             dados = json.load(arquivo)
     except (OSError, ValueError):
-        return None
-    valor = dados.get("atrasados") if isinstance(dados, dict) else None
+        return {}
+    return dados if isinstance(dados, dict) else {}
+
+
+def ler_contagem_atrasados(pasta: str) -> int | None:
+    """Última contagem gravada pelo painel; None quando não existe ou é inválida (a aba sai sem número)."""
+    valor = _ler_dados_da_contagem(pasta).get("atrasados")
     if isinstance(valor, bool) or not isinstance(valor, int):
         return None
     return valor
 
 
-def nav_html(ativa: str, atrasados: int | None = None) -> str:
+def ler_urgencia_atrasados(pasta: str) -> str:
+    """Nível gravado junto da contagem; '' em arquivo antigo (só com 'atrasados') ou inválido: a bolha sai sem atributo."""
+    valor = _ler_dados_da_contagem(pasta).get("urgencia")
+    return valor if valor in NIVEIS_URGENCIA else ""
+
+
+def nav_html(ativa: str, atrasados: int | None = None, urgencia: str = "") -> str:
     """Devolve o `<nav>` completo, com a aba `ativa` marcada como página atual.
 
-    `atrasados` é a contagem de pedidos atrasados, quando a página a conhece.
+    `atrasados` é a contagem de pedidos atrasados, quando a página a conhece; `urgencia` é o nível do mais grave
+    (data-urgencia da bolha, a mesma cor do chip da faixa do painel).
     """
     if ativa not in CHAVES:
         raise ValueError(f"Aba desconhecida: {ativa!r}. Use uma de {CHAVES}.")
@@ -91,7 +116,8 @@ def nav_html(ativa: str, atrasados: int | None = None) -> str:
             classe, marcacao = "nav-tab", ""
         contagem = ""
         if chave == "atrasados" and atrasados:
-            contagem = f' <span class="atrasados-count">{atrasados}</span>'
+            attr = f' data-urgencia="{urgencia}"' if urgencia in NIVEIS_URGENCIA else ""
+            contagem = f' <span class="atrasados-count"{attr}>{atrasados}</span>'
         itens.append(f'            <a href="{arquivo}" class="{classe}"{marcacao}>{icone(nome_icone)} {rotulo}{contagem}</a>')
 
     corpo = "\n".join(itens)

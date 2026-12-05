@@ -141,7 +141,7 @@ def _secao_html(indice: int, titulo: str, itens: list[dict]) -> str:
 
 
 def montar_html_entregues(
-    historico: dict, agora: datetime, *, dados_em: datetime, atrasados: int | None = None
+    historico: dict, agora: datetime, *, dados_em: datetime, atrasados: int | None = None, urgencia: str = ""
 ) -> str:
     """HTML completo da página Entregues, com as semanas atual e anterior. Não faz I/O.
 
@@ -178,7 +178,7 @@ def montar_html_entregues(
                 <div class="meta">Pedidos entregues por semana · Dados de {dados_em:%d/%m %H:%M}</div>
             </div>
         </header>
-        {nav_html('entregues', atrasados)}
+        {nav_html('entregues', atrasados, urgencia)}
 {ferramentas_html(False)}
 
         <main id="conteudo" tabindex="-1">
@@ -199,9 +199,12 @@ def montar_html_entregues(
 
 
 def gerar_pagina_entregues(
-    historico: dict, agora: datetime, destino: str, *, dados_em: datetime, atrasados: int | None = None
+    historico: dict, agora: datetime, destino: str, *, dados_em: datetime, atrasados: int | None = None,
+    urgencia: str = "",
 ) -> str:
     """Grava `entregues_semana.html` na pasta `destino` e devolve o caminho do arquivo."""
     caminho = os.path.join(destino, ARQUIVO_ENTREGUES)
-    gravar_texto(caminho, montar_html_entregues(historico, agora, dados_em=dados_em, atrasados=atrasados))
+    gravar_texto(
+        caminho, montar_html_entregues(historico, agora, dados_em=dados_em, atrasados=atrasados, urgencia=urgencia)
+    )
     return caminho

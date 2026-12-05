@@ -39,6 +39,7 @@ class _Base(unittest.TestCase):
             patch.object(consulta_frete, "buscar_pedidos_abertos", return_value=pedidos),
             patch.object(consulta_frete, "obter_cep_destino", side_effect=lambda pid: enderecos[pid]),
             patch.object(consulta_frete, "ler_contagem_atrasados", return_value=None),
+            patch.object(consulta_frete, "ler_urgencia_atrasados", return_value=""),
             patch.object(consulta_frete.time, "sleep"),
             patch("sys.stdout", new_callable=io.StringIO),
         ):
