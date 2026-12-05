@@ -372,6 +372,52 @@ Aprovado pelo usuário. Com os primeiros atrasados reais, a página mostrava "Em
 - **Colunas no desktop:** "Último Evento" é a coluna que explica o atraso e fica com o maior espaço: `min-width: 220px`, texto inteiro, quebrando linha, sem reticências nem `line-clamp`. "Dias", "Status" e "Ações" ficam do tamanho do conteúdo (`width: 1%; white-space: nowrap`). Em 1440px, antes: Último Evento 115px e cortado, Dias 153px, Ações 156px, linha de 113px.
 - Totais (Total, Crítico, Alto, Atenção) e escala de cores continuam iguais.
 
+### Endereço de retirada (`.order-retirada`, definido em 2026-12-05)
+Aprovado pelo usuário. Os Correios mandam no evento LDI o endereço da agência, e hoje o cartão mostra só "CAMPINAS/SP" no histórico. O operador precisa do endereço completo para passar ao cliente.
+- **Quando aparece:** só com o status "Aguardando retirada" e com o endereço no objeto. Sem endereço (cache antigo), a linha não é renderizada e nada muda.
+- **Texto, na ordem:** rótulo "Retirar em" · nome do local · logradouro, número[, complemento] · bairro · Cidade/UF · CEP. Entre os blocos, " · "; dentro do logradouro, vírgula. Campo vazio sai com o separador dele. Exemplo: "Retirar em Agência dos Correios · Avenida Francisco Glicerio, 889, Quadra 4 · Centro · Campinas/SP · CEP 13012-970".
+- **Caixa de título, feita no backend** (uma função testada, que nunca toca o dado guardado):
+  - Primeira letra maiúscula em cada palavra; "de", "da", "do", "das", "dos", "e" em minúscula, salvo na primeira palavra.
+  - Ficam como vieram: a UF depois da barra ("SP"); numerais romanos ("XV de Novembro"); palavras com dígito ou barra ("S/N", "1A"); siglas de 2 letras sem vogal ("QD", "BL").
+  - O nome do local vem em caixa mista ("Agência dos Correios") e fica como veio.
+  - **Não inventar acentos:** "GLICERIO" vira "Glicerio", não "Glicério". Um acento errado é pior que um que falta.
+  - Por que converter: a linha tem cerca de 80 caracteres, e em caixa-alta fica difícil de ler e de colar numa mensagem ao cliente. O histórico continua mostrando o local em caixa-alta, como veio.
+- **CEP:** "CEP " seguido de `<code>` com o formato 00000-000 (fonte mono, 13px). Se não tiver 8 dígitos, sai como veio.
+- **Visual (neutro, não é alerta; quem pede ação é o selo âmbar):**
+  - Linha própria logo abaixo do `.order-header`, antes do aviso e da timeline. Fundo `--color-surface-hover` (Superfície 2), sem borda, raio de 6px, 8×12px de espaço interno, 12px de margem lateral e 8px acima.
+  - Ícone `i-building` de 16px (o mesmo do chip de retirada) em Tinta Discreta. Não usar `i-map-pin`, que já é "Saiu para entrega".
+  - Rótulo "Retirar em" em 13px/600, Tinta Discreta; endereço em 13px/400, Tinta; o texto vai inteiro, quebrando linha, sem reticências.
+  - Contraste: Tinta Discreta sobre Superfície 2 dá 6,92:1 (claro) e 7,13:1 (escuro); a Tinta passa com folga.
+- **Ação: só copiar, sem link de mapa.**
+  - Botão `.btn-copy` "Copiar endereço" no fim da linha (`margin-left: auto`; no celular, abaixo do texto, alinhado à esquerda), 32px no desktop e 44px no celular. O `aria-label` é "Copiar endereço da agência", que contém o texto visível. O `data-copy` leva o endereço inteiro numa linha, separado por vírgulas e com o CEP.
+  - O toast diz "Endereço copiado". O `app.js` hoje diz "Rastreio … copiado" para todo `.btn-copy`: ele passa a ler `data-copy-rotulo` ("Endereço"), e sem o atributo continua igual.
+  - Sem mapa: quem vai à agência é o cliente, não o operador; o link levaria a outro site, com o endereço numa URL externa, e não ajuda a tarefa. O endereço copiado basta para o cliente abrir no mapa dele.
+- **Cartões e Compacta:** a mesma linha, acima do evento, nas duas visões.
+- **Tabela (Painel):** na célula Status, abaixo do selo e da linha de atraso, a forma curta "Retirar em Centro, Campinas/SP" (bairro e cidade) em 12px, Tinta Discreta, com o endereço inteiro no `title` e num `.sr-only`. Sem botão de copiar na Tabela: "Ver cartão" leva ao cartão com o botão. O frontend monta a forma curta a partir dos spans do cartão.
+- **Página Atrasados:** a mesma forma curta na célula Status (visível no celular, que já mostra o Status), e o botão "Copiar endereço" na coluna Ações, abaixo de "Copiar rastreio". O backend gera os dois.
+- **Celular (≤640px):** a linha ocupa a largura do cartão; o texto quebra à vontade e o botão vai para baixo dele, com 44px.
+- **Contrato HTML** (backend: `Arquivos/correios/cards.py` e `consulta_correios.py`; sem `style=`, sem script inline, tudo escapado). No cartão, logo depois do `.order-header`:
+  ```html
+  <p class="order-retirada">
+    <svg class="icon icon-building" aria-hidden="true" focusable="false"><use href="#i-building"></use></svg>
+    <span class="order-retirada-rotulo">Retirar em</span>
+    <span class="order-retirada-endereco">
+      <span class="order-retirada-nome">Agência dos Correios</span><span class="sep" aria-hidden="true"> · </span>
+      <span class="order-retirada-logradouro">Avenida Francisco Glicerio, 889, Quadra 4</span><span class="sep" aria-hidden="true"> · </span>
+      <span class="order-retirada-bairro">Centro</span><span class="sep" aria-hidden="true"> · </span>
+      <span class="order-retirada-cidade">Campinas/SP</span><span class="sep" aria-hidden="true"> · </span>
+      <span class="order-retirada-cep">CEP <code>13012-970</code></span>
+    </span>
+    <button type="button" class="btn-copy btn-copy-endereco" data-copy-rotulo="Endereço"
+      data-copy="Agência dos Correios, Avenida Francisco Glicerio, 889, Quadra 4, Centro, Campinas/SP, CEP 13012-970"
+      aria-label="Copiar endereço da agência">Copiar endereço</button>
+  </p>
+  ```
+  - Span de campo vazio não é gerado, nem o separador dele.
+  - Página Atrasados, célula Status, depois do selo: `<span class="retirada-curta" title="{endereço inteiro}">Retirar em Centro, Campinas/SP<span class="sr-only">: {endereço inteiro}</span></span>`; na célula Ações, o mesmo botão `.btn-copy-endereco` depois de "Copiar rastreio".
+  - Tabela do Painel: o frontend cria o mesmo `<span class="retirada-curta">` a partir de `.order-retirada-bairro` e `.order-retirada-cidade` do cartão, e o `title` a partir do `data-copy`.
+  - O texto do botão de copiar fica fora da busca do painel (como o `.sr-only`); o endereço entra na busca, para buscar por cidade ou bairro.
+
 ### Aviso dos Correios (`.order-aviso`, definido em 2026-11-24)
 Evento informativo dos Correios, como "Sua entrega ou retirada nos Correios pode levar mais tempo do que o previsto". **Não é status:** o selo de status continua o real (por exemplo, Em trânsito), e o aviso é uma informação a mais. Aparece enquanto o objeto não foi entregue. Em pedido entregue ou devolvido, não aparece.
 - **Tentativa de entrega sem sucesso também gera aviso** (24ª crítica, aprovado pelo usuário em 2026-12-04). Os eventos "não entregue", como "Tentativa de entrega não efetuada" e "Objeto não entregue - carteiro não atendido", passam a gerar o aviso, com a linha roxa, o selo curto "Aviso" e o filtro "Com aviso". O texto do aviso é o do próprio evento, com o local se houver. Motivo: com o selo "Em trânsito" e a descrição "Objeto postado, a caminho do destinatário", o operador não via que a entrega falhou (43475, 43589 e 43568 em 04/12).

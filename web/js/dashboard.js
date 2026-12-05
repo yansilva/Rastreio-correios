@@ -164,6 +164,18 @@ function sincronizarSelosAviso(mostrar) {
     });
 }
 
+// Endereço de retirada: a Tabela mostra só a forma curta ("Retirar em Centro, Campinas/SP"), montada a partir dos spans do
+// cartão; o endereço inteiro (data-copy do botão) vai no title e num .sr-only. Sem endereço no cartão, devolve null.
+function retiradaDoCartao(card) {
+    var bloco = card.querySelector('.order-retirada');
+    if (!bloco) return null;
+    var partes = [textoDe(bloco.querySelector('.order-retirada-bairro')), textoDe(bloco.querySelector('.order-retirada-cidade'))].filter(Boolean);
+    var botao = bloco.querySelector('.btn-copy-endereco');
+    var completo = botao ? botao.getAttribute('data-copy') || '' : '';
+    if (!partes.length && !completo) return null;
+    return { curta: 'Retirar em ' + partes.join(', '), completo: completo };
+}
+
 function linhasDaTabela() {
     var linhas = [];
     document.querySelectorAll('.order-card:not(.order-hidden)').forEach(function(card) {
@@ -182,6 +194,7 @@ function linhasDaTabela() {
             avisoTexto: card.getAttribute('data-aviso') === '1' ? textoDe(card.querySelector('.order-aviso-texto')) : null,
             // Atraso de "Saiu para entrega": a linha vai abaixo do selo na Tabela (cópia do nó, com ícone e classe de urgência)
             atrasoNo: card.querySelector('.order-atraso') ? card.querySelector('.order-atraso').cloneNode(true) : null,
+            retirada: retiradaDoCartao(card),
             idade: isNaN(dias) ? null : dias,
             idadeTexto: textoDe(card.querySelector('.order-age')) || '—',
             tiny: tiny,
@@ -321,6 +334,19 @@ function atualizarTabela() {
             linhaAtraso.appendChild(l.atrasoNo);
             tdStatus.appendChild(linhaAtraso);
         }
+        if (l.retirada) {
+            var retirada = document.createElement('span');
+            retirada.className = 'retirada-curta';
+            if (l.retirada.completo) { retirada.setAttribute('title', l.retirada.completo); }
+            retirada.textContent = l.retirada.curta;
+            if (l.retirada.completo) {
+                var leitura = document.createElement('span');
+                leitura.className = 'sr-only';
+                leitura.textContent = ': ' + l.retirada.completo;
+                retirada.appendChild(leitura);
+            }
+            tdStatus.appendChild(retirada);
+        }
         // O aviso vem depois do atraso, que é mais urgente
         if (l.avisoTexto !== null) {
             criarSeloAviso(l.avisoTexto).forEach(function(no) { tdStatus.appendChild(no); });
@@ -371,7 +397,8 @@ function marcarPressionado(elemento, ativo) {
 // Sem isso, buscar "trânsito" acharia cartões só pela descrição que nenhum operador vê.
 function textoDeBusca(no) {
     if (no.nodeType === Node.TEXT_NODE) return no.nodeValue;
-    if (no.nodeType !== Node.ELEMENT_NODE || no.classList.contains('sr-only')) return '';
+    // O texto dos botões de copiar ("Copiar rastreio", "Copiar endereço") também não conta: só os dados do pedido
+    if (no.nodeType !== Node.ELEMENT_NODE || no.classList.contains('sr-only') || no.classList.contains('btn-copy')) return '';
     var texto = '';
     for (var i = 0; i < no.childNodes.length; i++) texto += textoDeBusca(no.childNodes[i]);
     return texto;

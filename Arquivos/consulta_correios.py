@@ -47,6 +47,7 @@ from correios.icons import ICON_SPRITE
 from correios.models import EventoRastreio
 from correios.navegacao import ferramentas_html, nav_html, salvar_contagem_atrasados
 from correios.pagina_entregues import gerar_pagina_entregues
+from correios.retirada import botao_copiar_endereco, retirada_curta_html
 from correios.tracking import marcas_do_evento
 
 # Carrega variáveis de ambiente do .env na raiz do projeto ou em Arquivos/
@@ -230,8 +231,12 @@ def _linha_de_atrasado(item: dict, tem_cliente: bool, tem_status: bool) -> str:
     # Mesmo rótulo e mesma cor de selo do painel; a célula fica visível no celular (diz se espera retirada)
     status_label, classe_selo = ROTULO_SELO.get(item["status"], (str(item["status"]), "badge-neutral"))
     td_cliente = f'<td data-label="Cliente">{escape(item.get("cliente", ""))}</td>' if tem_cliente else ""
+    # Retirada: forma curta do endereço depois do selo e botão de copiar o endereço na coluna Ações
+    em_retirada = item["status"] == "aguardando_retirada"
+    local_retirada = item.get("retirada_local") if em_retirada else None
     td_status = (
-        f'<td data-label="Status"><span class="badge {classe_selo}">{escape(status_label)}</span></td>'
+        f'<td data-label="Status"><span class="badge {classe_selo}">{escape(status_label)}</span>'
+        f"{retirada_curta_html(local_retirada)}</td>"
         if tem_status
         else ""
     )
@@ -250,7 +255,7 @@ def _linha_de_atrasado(item: dict, tem_cliente: bool, tem_status: bool) -> str:
                 <td data-label="Último Evento" class="col-secundaria" title="{evento_completo}"><span class="evento-texto">{escape(str(item["ultimo_evento"]))}</span>{aviso_html}</td>
                 <td data-label="Local" class="col-secundaria">{escape(str(item["ultimo_local"]))}</td>
                 {td_status}
-                <td data-label="Ações"><button type="button" class="btn-copy" data-copy="{escape(str(item["rastreio"]), quote=True)}" aria-label="Copiar rastreio {escape(str(item["rastreio"]), quote=True)}">Copiar rastreio</button></td>
+                <td data-label="Ações"><button type="button" class="btn-copy" data-copy="{escape(str(item["rastreio"]), quote=True)}" aria-label="Copiar rastreio {escape(str(item["rastreio"]), quote=True)}">Copiar rastreio</button>{botao_copiar_endereco(local_retirada)}</td>
             </tr>
             """
 
@@ -628,6 +633,7 @@ def processar(usar_cache=False, pasta_dados=None, pasta_saida=None):
                         "ultimo_local": atraso.ultimo_local,
                         "status": _status_do_atrasado(obj_classificado, atraso.status),
                         "aviso": aviso,
+                        "retirada_local": obj_classificado.retirada_local,
                     }
                 )
 
@@ -698,6 +704,7 @@ def processar(usar_cache=False, pasta_dados=None, pasta_saida=None):
                 cliente=cliente,
                 aviso=aviso,
                 aviso_data=data_curta(obj_classificado.aviso_data) if aviso else "",
+                retirada_local=obj_classificado.retirada_local,
             )
             ordem = (
                 PRIORIDADE_STATUS["sem_postagem"]

@@ -3280,6 +3280,98 @@ b,
     }
 }
 
+/* Endereço de retirada (DESIGN.md): linha neutra logo abaixo do cabeçalho do cartão, nas visões Cartões e Compacta.
+   Não é alerta; quem pede ação é o selo âmbar. O texto vai inteiro, sem reticências. */
+.order-retirada {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin: 8px 12px 0;
+    padding: 8px 12px;
+    font-size: 0.8125rem;
+    font-weight: 400;
+    color: var(--color-text-main);
+    background: var(--color-surface-hover);
+    border-radius: var(--radius-sm);
+}
+
+.order-retirada .icon {
+    width: 16px;
+    height: 16px;
+    color: var(--color-text-muted);
+}
+
+.order-retirada-rotulo {
+    font-weight: 600;
+    color: var(--color-text-muted);
+}
+
+.order-retirada-endereco {
+    flex: 1 1 240px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.order-retirada-cep code {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+}
+
+/* Botão de copiar o endereço: 32px no desktop, no fim da linha */
+.order-retirada .btn-copy-endereco {
+    min-height: 32px;
+    margin-left: auto;
+    padding: 4px 12px;
+    font-size: 0.8125rem;
+    flex-shrink: 0;
+}
+
+/* Forma curta ("Retirar em Centro, Campinas/SP") na célula Status da Tabela e da página Atrasados */
+.retirada-curta {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: var(--color-text-muted);
+}
+
+/* No celular o botão do endereço (mesma classe .btn-copy) tem 44px de alvo e fica abaixo do texto */
+@media (max-width: 640px) {
+    .order-retirada .order-retirada-endereco {
+        flex-basis: 100%;
+    }
+
+    .order-retirada .btn-copy-endereco {
+        min-height: 44px;
+        margin-left: 0;
+        padding: 6px 14px;
+    }
+
+    /* Atrasados: os dois botões da célula Ações, um embaixo do outro, com a mesma largura mínima e a mesma altura (44px) */
+    .table-wrapper td[data-label="Ações"] .btn-copy {
+        display: block;
+        min-width: 140px;
+    }
+
+    .table-wrapper td[data-label="Ações"] .btn-copy + .btn-copy {
+        margin-top: 8px;
+    }
+}
+
+/* Atrasados no desktop: os dois botões da célula Ações (rastreio e endereço) têm o mesmo tamanho, o do "Copiar rastreio"
+   (padrão da coluna), um embaixo do outro e com a mesma largura */
+@media (min-width: 641px) {
+    .table-wrapper td[data-label="Ações"] .btn-copy {
+        display: block;
+        width: 100%;
+    }
+
+    .table-wrapper td[data-label="Ações"] .btn-copy + .btn-copy {
+        margin-top: 6px;
+    }
+}
+
 /* Título do console de logs (antes um style="" no HTML: a CSP não aceita estilo inline) */
 .console-titulo {
     margin-left: 10px;

@@ -83,6 +83,15 @@ def marcas_do_evento(evento: EventoRastreio) -> frozenset[str]:
     return _marcas_pelo_texto(evento.descricao, evento.detalhe)
 
 
+def _local_de_retirada(evento: EventoRastreio) -> dict[str, str]:
+    """Onde retirar: tipo e endereço da unidade do evento, como vieram; vazio se o evento não trouxe endereço."""
+    if not evento.endereco:
+        return {}
+    if evento.unidade_tipo:
+        return {"tipo": evento.unidade_tipo, **evento.endereco}
+    return dict(evento.endereco)
+
+
 class TrackingService:
     """Aplica as regras de negócio para análise de status e prazos das encomendas."""
 
@@ -124,6 +133,9 @@ class TrackingService:
             # e uma transferência ou saída para entrega depois da retirada a desfaz
             if "aviso" not in marcas and retirada_decidida is None:
                 retirada_decidida = "retirada" in marcas
+                if retirada_decidida:
+                    # Endereço do mesmo evento que decidiu a retirada: se o pedido mudou de agência, vale a mais recente
+                    objeto.retirada_local = _local_de_retirada(evento)
 
             # Saiu para entrega vale pelo evento de status mais recente, ignorando avisos;
             # um "não entregue", transferência ou "favor desconsiderar" depois dele desfaz

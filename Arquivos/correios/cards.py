@@ -4,6 +4,7 @@ from datetime import datetime
 from html import escape
 
 from .icons import icone
+from .retirada import retirada_html
 
 # Ordem em que os pedidos aparecem: o que pede ação do operador vem primeiro e os casos encerrados vão ao fim
 # Dias com só a etiqueta nos Correios antes de avisar que o pedido "enviado" no Tiny não foi postado
@@ -325,6 +326,7 @@ def montar_card_pedido(
     aviso: str = "",
     aviso_data: str = "",
     atraso_html: str = "",
+    retirada_local: dict[str, str] | None = None,
 ) -> str:
     """Cartão de pedido: cabeçalho com status atual, último evento visível e histórico recolhido.
 
@@ -363,6 +365,8 @@ def montar_card_pedido(
             f'<strong>Aviso dos Correios</strong> <span class="order-aviso-texto">{escape(aviso)}</span>'
             f"{data_html}</p>"
         )
+    # Endereço da agência: só com o status "Aguardando retirada" e com endereço no objeto
+    retirada_html_ = retirada_html(retirada_local) if "aguardando_retirada" in tokens.split() else ""
     copiar_html = (
         f'<button type="button" class="btn-copy" data-copy="{escape(rastreio, quote=True)}" '
         f'aria-label="Copiar rastreio {escape(rastreio, quote=True)}">Copiar rastreio</button>'
@@ -415,6 +419,7 @@ def montar_card_pedido(
                         {copiar_html}
                     </div>
                 </div>
+                {retirada_html_}
                 {aviso_html}
                 <div class="events-container">
                     {eventos_html[0] if eventos_html else ""}

@@ -4,6 +4,13 @@ from datetime import datetime
 from typing import Any
 
 
+def _textos(dados: Any) -> dict[str, str]:
+    """Campos de um endereço como vieram dos Correios: só os preenchidos, sempre como texto."""
+    if not isinstance(dados, dict):
+        return {}
+    return {chave: str(valor) for chave, valor in dados.items() if valor not in (None, "")}
+
+
 @dataclass
 class EventoRastreio:
     """Representa um evento individual no ciclo de vida de uma encomenda."""
@@ -16,6 +23,10 @@ class EventoRastreio:
     tipo: str = ""
     # True quando um "Favor desconsiderar" (EST/11) seguinte desfaz este evento: continua na lista, mas não conta
     desconsiderado: bool = False
+    # Tipo da unidade do evento (ex.: "Agência dos Correios") e o endereço completo dela, como vieram
+    # (logradouro, numero, complemento, bairro, cidade, uf, cep; só os preenchidos). `local` segue "Cidade/UF"
+    unidade_tipo: str = ""
+    endereco: dict[str, str] = field(default_factory=dict)
 
     @property
     def local(self) -> str:
@@ -25,8 +36,8 @@ class EventoRastreio:
     @classmethod
     def de_dicionario(cls, dados: dict[str, Any]) -> "EventoRastreio":
         """Cria uma instância a partir do payload de evento da API dos Correios."""
-        unidade = dados.get("unidade", {})
-        endereco = unidade.get("endereco", {})
+        unidade = dados.get("unidade") or {}
+        endereco = unidade.get("endereco") or {}
         return cls(
             dt_hr_criado=dados.get("dtHrCriado", ""),
             descricao=dados.get("descricao", ""),
@@ -35,6 +46,8 @@ class EventoRastreio:
             uf=endereco.get("uf", ""),
             codigo=dados.get("codigo", ""),
             tipo=dados.get("tipo", ""),
+            unidade_tipo=str(unidade.get("tipo") or ""),
+            endereco=_textos(endereco),
         )
 
 
@@ -48,6 +61,10 @@ class ObjetoRastreio:
     is_devolvido: bool = False
     is_postado: bool = False
     is_retirada: bool = False
+    # Onde retirar: o endereço da unidade do evento que decidiu a retirada (o status mais recente com
+    # retirada), como veio dos Correios: "tipo" (da unidade, ex.: "Agência dos Correios"), logradouro, numero,
+    # complemento (às vezes), bairro, cidade, uf e cep. Vazio quando is_retirada é falso ou o evento não traz endereço
+    retirada_local: dict[str, str] = field(default_factory=dict)
     # True quando o evento de status mais recente é "saiu para entrega ao destinatário" (avisos não contam);
     # nunca para entregue ou devolvido. Continua em 'em_transito' (o pedido pode estar atrasado)
     saiu_para_entrega: bool = False

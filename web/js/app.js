@@ -192,8 +192,10 @@ function copiarPeloCampoOculto(codigo, aoCopiar, aoFalhar) {
 
 function copiarRastreio(botao) {
     var codigo = botao.getAttribute('data-copy');
+    // data-copy-rotulo ("Endereço") troca o texto do toast; sem ele, é o código de rastreio, como sempre
+    var rotulo = botao.getAttribute('data-copy-rotulo');
     var aoCopiar = function() {
-        showToast('Rastreio ' + codigo + ' copiado', 'var(--color-success)', 2000);
+        showToast(rotulo ? rotulo + ' copiado' : 'Rastreio ' + codigo + ' copiado', 'var(--color-success)', 2000);
     };
     var aoFalhar = function() {
         // Sem cópia automática: o código fica no toast para ser copiado à mão
