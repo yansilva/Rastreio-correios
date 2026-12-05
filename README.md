@@ -12,7 +12,7 @@ Sistema automatizado em Python para consulta de rastreamento de encomendas, audi
 ## 🚀 Funcionalidades
 
 - **Sincronização com Tiny ERP:** Busca pedidos ativos, verifica status e códigos de rastreamento pendentes ou expedidos recentemente.
-- **Rastreamento Correios em Lote:** Consulta automática via API oficial dos Correios (autenticação por contrato e token), destacando objetos aguardando retirada ou com atrasos.
+- **Rastreamento Correios em Lote:** Consulta automática via API oficial dos Correios (autenticação por contrato e token), destacando objetos aguardando retirada (com o endereço da agência e botão para copiá-lo), com aviso dos Correios ou com atrasos.
 - **Auditoria de Entregas & Prazos:** Identificação e destaque de pedidos com atraso na entrega em relação ao prazo prometido.
 - **Painel Web Local:** Dashboard embutido com interface visual moderna, busca instantânea client-side por pedido/cliente/rastreio/cidade, filtros dinâmicos de status, modo escuro e atualização em tempo real (Server-Sent Events).
 - **Cotação e Comparação de Fretes:** Simulação e conferência de preços/prazos (SEDEX, PAC, Mini Envios) direto com a API dos Correios.
@@ -60,7 +60,7 @@ Rastreio-correios/
 │   └── test_*.py            # Demais testes: regras de status, cartões, entregues, demonstração, orquestração
 └── Arquivos/
     ├── tiny/                # Pacote modular Tiny ERP (client, orders, models, config)
-    ├── correios/            # Pacote modular Correios SRO (client, tracking, cards, cache, models)
+    ├── correios/            # Pacote modular Correios SRO (client, tracking, cards, retirada, navegacao, cache, models)
     ├── frete/               # Pacote modular Frete (client, service, report, models)
     ├── server/              # Pacote modular Servidor HTTP (config, security, handler, service)
     ├── servidor_rastreio.py # Fachada de compatibilidade do servidor
