@@ -2480,6 +2480,148 @@ main.orders-list {
     }
 }
 
+/* Estados com atraso recorrente (topo da página Entregues): caixa neutra, leitura de padrão, sem botão nem link.
+   Âmbar (--color-warning-*) é o degrau mais baixo da escala de atraso; nada aqui é urgente. Cores só por token. */
+.estados-atraso {
+    margin-bottom: 24px;
+    padding: 16px 20px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+}
+
+.estados-atraso h2 {
+    margin: 0 0 4px;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--color-text-main);
+}
+
+.estados-meta {
+    margin: 0 0 12px;
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+}
+
+.estados-nota {
+    margin: 8px 0 0;
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* A caixa é a seção: a tabela e o vazio de dentro não repetem borda, fundo nem sombra */
+.estados-atraso .table-wrapper {
+    margin-bottom: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.estados-tabela {
+    max-width: 640px;
+    font-variant-numeric: tabular-nums;
+}
+
+.estados-tabela thead th {
+    padding: 10px;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.estados-tabela tbody td {
+    height: 44px;
+    padding: 6px 10px;
+}
+
+.estados-tabela th:nth-child(n + 2),
+.estados-tabela td:nth-child(n + 2) {
+    text-align: right;
+}
+
+.estados-tabela td strong {
+    font-weight: 700;
+}
+
+.estados-tabela tr.estado-recorrente td:first-child {
+    box-shadow: inset 3px 0 0 var(--color-warning);
+}
+
+.selo-recorrente {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 2px 8px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+    color: var(--color-warning-text);
+    background: var(--color-warning-bg);
+    border: 1px solid var(--color-warning-border);
+    border-radius: var(--radius-sm);
+}
+
+.estados-atraso .empty-state {
+    padding: 24px 16px;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+}
+
+@media (max-width: 640px) {
+    .estados-atraso {
+        padding: 12px;
+    }
+
+    /* Cada estado vira um cartão: UF e selo em cima, três números embaixo */
+    .estados-tabela tbody tr {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 4px 8px;
+        /* O espaço lateral fica no cartão (não nas células): as 3 colunas ganham ~16px e "Fora do prazo" cabe numa linha em 360px */
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--color-border);
+    }
+
+    .estados-tabela tbody tr:last-child {
+        border-bottom: none;
+    }
+
+    .estados-tabela tbody td,
+    .estados-tabela td:nth-child(n + 2) {
+        height: auto;
+        padding: 0;
+        text-align: left;
+        overflow-wrap: normal;
+    }
+
+    .estados-tabela tbody td[data-label="Estado"] {
+        grid-column: 1 / -1;
+        padding-bottom: 4px;
+    }
+
+    .estados-tabela tbody td[data-label="Estado"]::before {
+        display: none;
+    }
+
+    .estados-tabela td[data-label]::before {
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    /* A barra âmbar fica na borda esquerda do cartão, não da primeira célula */
+    .estados-tabela tr.estado-recorrente td:first-child {
+        box-shadow: none;
+    }
+
+    .estados-tabela tbody tr.estado-recorrente {
+        box-shadow: inset 3px 0 0 var(--color-warning);
+    }
+}
+
 /* Lote A (14ª crítica): tabela de Entregues no desktop, cartão no celular e ferramentas na linha das abas */
 
 /* Desktop (≥641px): colunas em porcentagem, sem estourar em 1024; nomes longos em até 2 linhas */

@@ -102,6 +102,17 @@ class TrackingService:
         e aplica a classificação de status de acordo com o histórico de eventos.
         """
         objeto = ObjetoRastreio(codigo=codigo)
+        if isinstance(dados_brutos, dict):
+            prevista = dados_brutos.get("dtPrevista")
+            if isinstance(prevista, str):
+                try:
+                    objeto.dt_prevista = datetime.fromisoformat(prevista)
+                except ValueError:
+                    objeto.dt_prevista = None
+            tipo_postal = dados_brutos.get("tipoPostal")
+            if isinstance(tipo_postal, dict):
+                objeto.servico = str(tipo_postal.get("categoria") or "")
+                objeto.servico_sigla = str(tipo_postal.get("sigla") or "")
         if not dados_brutos or "eventos" not in dados_brutos:
             logger.debug("Objeto %s sem eventos nos Correios.", codigo)
             return objeto

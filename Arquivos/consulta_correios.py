@@ -18,6 +18,7 @@ from correios import (
     CorreiosConfig,
     TrackingService,
     historico_entregas,
+    recuperacao,
 )
 from correios.cache import carregar_cache, gravar_texto, salvar_cache
 from correios.cards import (
@@ -58,6 +59,7 @@ load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 
 # Arquivos
 CSV_ENTRADA = "rastreios_tiny.csv"
+CSV_ENTREGUES_TINY = "entregues_tiny.csv"  # pedidos já entregues no Tiny (gerado por tiny_rastreio.py)
 CACHE_ARQUIVO = "rastreios_cache.json"
 RELATORIO_HTML = "relatorio_rastreio.html"
 
@@ -603,13 +605,18 @@ def processar(usar_cache=False, pasta_dados=None, pasta_saida=None):
             # Processamento e classificação com TrackingService
             obj_classificado = TrackingService.processar_objeto(rastreio, obj_data)
             status_category = obj_classificado.status_categoria
-            historico_entregas.registrar_entrega(historico, obj_classificado, pedido, cliente, agora)
+            # A primeira data prevista (depois da postagem) fica guardada: é ela que mede se a entrega atrasou
+            prevista = historico_entregas.prevista_inicial(
+                historico["acompanhados"].get(str(rastreio), {}).get("dt_prevista"), obj_classificado
+            )
+            historico_entregas.registrar_entrega(historico, obj_classificado, pedido, cliente, agora, dt_prevista=prevista)
             if rastreio:
                 acompanhados_novo[str(rastreio)] = {
                     "pedido": str(pedido),
                     "cliente": cliente,
                     "situacao_tiny": situacao_tiny,
                     "visto_em": agora.isoformat(timespec="seconds"),
+                    "dt_prevista": prevista,
                 }
 
             # Pedido que já não precisa aparecer (devolvido à loja, entregue há tempo) some do painel e dos totais
@@ -747,12 +754,24 @@ def processar(usar_cache=False, pasta_dados=None, pasta_saida=None):
                     bruto = consultar_objeto(rastreio_saiu, None, cliente_correios)
                     objeto_saiu = TrackingService.processar_objeto(rastreio_saiu, bruto)
                     if historico_entregas.registrar_entrega(
-                        historico, objeto_saiu, visto.get("pedido", ""), visto.get("cliente", ""), agora
+                        historico, objeto_saiu, visto.get("pedido", ""), visto.get("cliente", ""), agora,
+                        dt_prevista=historico_entregas.prevista_inicial(visto.get("dt_prevista"), objeto_saiu),
                     ):
                         print(f">> Entrega do rastreio {rastreio_saiu} (pedido #{visto.get('pedido', '')}) registrada.")
                 except Exception as exc:
                     print(f"Aviso: não foi possível consultar o rastreio {rastreio_saiu} que saiu do Tiny ({exc}).")
                 time.sleep(0.2)
+            # Recupera, em lotes, as entregas que o painel não acompanhou (alimenta a estatística por estado)
+            try:
+                recuperacao.executar(
+                    historico,
+                    os.path.join(pasta_dados, CSV_ENTREGUES_TINY),
+                    lambda r: consultar_objeto(r, None, cliente_correios),
+                    agora,
+                    pedidos_ignorados,
+                )
+            except Exception as exc:
+                print(f"Aviso: a recuperação de entregas falhou ({exc}).")
             historico["acompanhados"] = acompanhados_novo
 
             try:

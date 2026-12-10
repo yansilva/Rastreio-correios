@@ -9,6 +9,7 @@ import time
 from datetime import datetime, timedelta
 from html import escape
 
+from correios import atraso_estados, recuperacao
 from correios.cache import gravar_texto
 from correios.cards import estado_vazio_html
 from correios.historico_entregas import _inicio_semana, dias_ate_entrega, entregas_da_semana, resumo
@@ -147,6 +148,76 @@ def _secao_html(indice: int, titulo: str, itens: list[dict]) -> str:
         </section>"""
 
 
+def _linha_estado_html(estado: atraso_estados.EstadoAtraso) -> str:
+    """Uma linha da tabela de estados; a recorrente ganha a classe, a barra e o selo."""
+    uf = escape(estado.uf)
+    classe = ' class="estado-recorrente"' if estado.recorrente else ""
+    selo = ' <span class="selo-recorrente">Recorrente</span>' if estado.recorrente else ""
+    media = "—" if estado.media_dias_alem is None else f"{_fmt_dias(estado.media_dias_alem)}&nbsp;dias"
+    return f"""
+                    <tr role="row"{classe}>
+                        <td role="cell" data-label="Estado"><strong>{uf}</strong>{selo}</td>
+                        <td role="cell" data-label="Entregas">{estado.entregas}</td>
+                        <td role="cell" data-label="Fora do prazo">{estado.atrasadas} ({estado.percentual}%)</td>
+                        <td role="cell" data-label="Atraso médio">{media}</td>
+                    </tr>"""
+
+
+def _secao_estados_html(historico: dict, agora: datetime) -> str:
+    """Seção "Estados com atraso recorrente", acima do seletor de semana. Aceita histórico sem `recuperacao`."""
+    resumo_estados = atraso_estados.resumo_por_estado((historico.get("entregas") or {}).values(), agora)
+    meta = (
+        f"Últimos {atraso_estados.JANELA_DIAS} dias · fora do prazo: chegou depois da data prevista pelos Correios"
+    )
+    if resumo_estados.desde:
+        meta += f" · Dados desde {resumo_estados.desde:%d/%m/%Y}"
+
+    notas_antes = ""
+    andamento = recuperacao.progresso(historico)
+    if andamento:
+        notas_antes = f'\n            <p class="estados-nota">Recuperando entregas anteriores: {andamento[0]} de {andamento[1]}</p>'
+
+    if resumo_estados.avaliados:
+        linhas = "".join(_linha_estado_html(estado) for estado in resumo_estados.avaliados)
+        corpo = f"""
+            <div class="table-wrapper">
+                <table role="table" class="estados-tabela">
+                    <caption class="sr-only">Entregas fora do prazo por estado, últimos {atraso_estados.JANELA_DIAS} dias</caption>
+                    <thead role="rowgroup">
+                        <tr role="row">
+                            <th role="columnheader" scope="col">Estado</th>
+                            <th role="columnheader" scope="col">Entregas</th>
+                            <th role="columnheader" scope="col">Fora do prazo</th>
+                            <th role="columnheader" scope="col">Atraso médio</th>
+                        </tr>
+                    </thead>
+                    <tbody role="rowgroup">{linhas}
+                    </tbody>
+                </table>
+            </div>"""
+    else:
+        corpo = "\n            " + estado_vazio_html(
+            "Ainda não há entregas suficientes por estado",
+            "Os números aparecem conforme as entregas acontecem. "
+            f"Um estado entra na conta a partir de {atraso_estados.MINIMO_ENTREGAS} entregas nos últimos "
+            f"{atraso_estados.JANELA_DIAS} dias.",
+        )
+
+    notas_depois = ""
+    if resumo_estados.poucas:
+        lista = ", ".join(f"{escape(uf)} ({qtd})" for uf, qtd in resumo_estados.poucas)
+        notas_depois += f'\n            <p class="estados-nota">Poucas entregas para avaliar: {lista}</p>'
+    if resumo_estados.fora_da_conta:
+        n = resumo_estados.fora_da_conta
+        frase = "1 entrega sem data prevista ou estado ficou" if n == 1 else f"{n} entregas sem data prevista ou estado ficaram"
+        notas_depois += f'\n            <p class="estados-nota">{frase} fora da conta.</p>'
+
+    return f"""<section class="estados-atraso" aria-labelledby="titulo-estados">
+            <h2 id="titulo-estados">Estados com atraso recorrente</h2>
+            <p class="estados-meta">{meta}</p>{notas_antes}{corpo}{notas_depois}
+        </section>"""
+
+
 def montar_html_entregues(
     historico: dict, agora: datetime, *, dados_em: datetime, atrasados: int | None = None, urgencia: str = ""
 ) -> str:
@@ -189,6 +260,7 @@ def montar_html_entregues(
 {ferramentas_html(False)}
 
         <main id="conteudo" tabindex="-1">
+            {_secao_estados_html(historico, agora)}
             <div class="entregues-seletor" role="group" aria-label="Escolher semana">
                 <button type="button" data-semana="0" aria-pressed="true">{rotulo_atual}</button>
                 <button type="button" data-semana="1" aria-pressed="false">Semana anterior</button>

@@ -77,6 +77,11 @@ class ObjetoRastreio:
     data_devolucao_dt: datetime | None = None
     ultimo_evento_desc: str = ""
     ultimo_local: str = ""
+    # Data prevista de entrega que os Correios informam (`dtPrevista`); None quando ausente ou inválida
+    dt_prevista: datetime | None = None
+    # Serviço contratado (`tipoPostal.categoria`, ex.: "SEDEX") e a sigla dele (`tipoPostal.sigla`, ex.: "AE")
+    servico: str = ""
+    servico_sigla: str = ""
 
 
 @dataclass

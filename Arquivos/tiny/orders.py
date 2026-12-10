@@ -47,6 +47,47 @@ class TinyOrderService:
         )
         return pedidos_filtrados
 
+    @staticmethod
+    def filtrar_entregues_para_recuperacao(pedidos: list[PedidoTiny]) -> list[PedidoTiny]:
+        """Pedidos 'ENTREGUE' (sem diferenciar maiúsculas) com rastreio dos Correios (começa com 'A', sem espaços).
+
+        O painel não acompanha esses pedidos; a recuperação consulta a entrega deles para a estatística por estado.
+        """
+        return [
+            p
+            for p in pedidos
+            if (p.situacao or "").strip().upper() == "ENTREGUE" and (p.codigo_rastreamento or "").strip().startswith("A")
+        ]
+
+    def exportar_entregues_csv(self, pedidos: list[PedidoTiny], caminho_saida: str) -> tuple[str, int]:
+        """Grava os pedidos entregues (mesmas 4 colunas de `exportar_csv`), com cada rastreio uma vez só.
+
+        A gravação é atômica (`.tmp` + `os.replace`) e o rastreio sai sem espaços.
+        """
+        vistos: set[str] = set()
+        linhas: list[list[str]] = []
+        for p in self.filtrar_entregues_para_recuperacao(pedidos):
+            rastreio = (p.codigo_rastreamento or "").strip()
+            if rastreio in vistos:
+                continue
+            vistos.add(rastreio)
+            linhas.append([p.numero, p.situacao, rastreio, p.cliente])
+
+        os.makedirs(os.path.dirname(os.path.abspath(caminho_saida)), exist_ok=True)
+        temporario = f"{caminho_saida}.tmp"
+        try:
+            with open(temporario, mode="w", newline="", encoding="utf-8") as file:
+                writer = csv.writer(file)
+                writer.writerow(["Número do Pedido no Tiny", "Situação", "Código de Rastreio", "Cliente"])
+                writer.writerows(linhas)
+            os.replace(temporario, caminho_saida)
+        except Exception:
+            if os.path.exists(temporario):
+                os.remove(temporario)
+            raise
+        logger.info("Lista de entregues gerada em '%s' com %d registros.", caminho_saida, len(linhas))
+        return caminho_saida, len(linhas)
+
     def exportar_csv(
         self,
         pedidos: list[PedidoTiny],

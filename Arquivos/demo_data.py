@@ -131,24 +131,53 @@ def _evento_api(agora: datetime, evento: tuple) -> dict:
     }
 
 
-def _gravar_entregas_da_semana_anterior(pasta: str, agora: datetime) -> None:
-    """Histórico de entregas com pedidos da semana anterior (a aba Entregues mostra duas semanas)."""
+def _entrega_do_historico(
+    pedido: str, cliente: str, cidade: str, entregue: datetime, dias_viagem: int, dias_alem: int
+) -> dict:
+    """Entrega no formato da versão 2. `dias_alem` > 0: chegou esse tanto de dias depois do dia previsto."""
+    rastreio = f"BR9{pedido}BR"
+    prevista = (entregue - timedelta(days=dias_alem)).replace(hour=23, minute=59, second=59, microsecond=0)
+    registrado = entregue.isoformat(timespec="seconds")
+    return {
+        "pedido": pedido, "cliente": cliente, "rastreio": rastreio, "cidade": cidade,
+        "uf": cidade.rpartition("/")[2],
+        "postado_em": (entregue - timedelta(days=dias_viagem)).isoformat(timespec="seconds"),
+        "entregue_em": registrado, "chegada_em": registrado,
+        "dt_prevista": prevista.isoformat(timespec="seconds"),
+        "servico": "SEDEX", "servico_sigla": "AE", "registrado_em": registrado,
+    }
+
+
+def _gravar_historico_demo(pasta: str, agora: datetime) -> None:
+    """Histórico de entregas da demonstração (versão 2): semana anterior mais o atraso por estado.
+
+    Na seção "Estados com atraso recorrente": BA com 6 entregas e 3 fora do prazo (recorrente), MG com 6 e 1
+    (abaixo do limite) e PE com 2 (poucas). As 3 entregas da semana anterior chegam no prazo e contam em SP,
+    MG e BA. Os demais pedidos têm de 3 a 7 semanas, fora das duas semanas da aba, então sem nome de cliente.
+    """
     segunda_anterior = (agora - timedelta(days=agora.weekday() + 7)).replace(hour=0, minute=0, second=0, microsecond=0)
     entregas = {}
-    for pedido, rastreio, cliente, cidade, dia, hora, dias_viagem in (
-        ("41622", "BR000000622BR", "Helena Duarte", "SAO PAULO/SP", 1, 10, 2),
-        ("41617", "BR000000617BR", "Otávio Ramos", "BELO HORIZONTE/MG", 2, 15, 4),
-        ("41609", "BR000000609BR", "Larissa Teixeira", "SALVADOR/BA", 3, 9, 6),
+    for pedido, cliente, cidade, dia, hora, dias_viagem in (
+        ("41622", "Helena Duarte", "SAO PAULO/SP", 1, 10, 2),
+        ("41617", "Otávio Ramos", "BELO HORIZONTE/MG", 2, 15, 4),
+        ("41609", "Larissa Teixeira", "SALVADOR/BA", 3, 9, 6),
     ):
         entregue = segunda_anterior + timedelta(days=dia, hours=hora)
-        entregas[rastreio] = {
-            "pedido": pedido, "cliente": cliente, "rastreio": rastreio, "cidade": cidade,
-            "postado_em": (entregue - timedelta(days=dias_viagem)).isoformat(timespec="seconds"),
-            "entregue_em": entregue.isoformat(timespec="seconds"),
-            "registrado_em": entregue.isoformat(timespec="seconds"),
-        }
+        entregas[f"BR9{pedido}BR"] = _entrega_do_historico(pedido, cliente, cidade, entregue, dias_viagem, 0)
+    # (pedido, cidade, dias atrás, dias de viagem, dias além do prazo)
+    for pedido, cidade, atras, viagem, alem in (
+        ("41501", "SALVADOR/BA", 20, 7, 2), ("41502", "SALVADOR/BA", 33, 8, 3), ("41503", "FEIRA DE SANTANA/BA", 47, 9, 1),
+        ("41504", "SALVADOR/BA", 26, 5, 0), ("41505", "ILHEUS/BA", 40, 6, 0),
+        ("41511", "BELO HORIZONTE/MG", 22, 6, 2), ("41512", "UBERLANDIA/MG", 18, 4, 0), ("41513", "BELO HORIZONTE/MG", 30, 3, 0),
+        ("41514", "CONTAGEM/MG", 38, 5, 0), ("41515", "JUIZ DE FORA/MG", 52, 4, 0),
+        ("41521", "RECIFE/PE", 25, 8, 2), ("41522", "RECIFE/PE", 44, 6, 0),
+    ):
+        entregue = (agora - timedelta(days=atras)).replace(minute=0, second=0, microsecond=0)
+        entregas[f"BR9{pedido}BR"] = _entrega_do_historico(pedido, "", cidade, entregue, viagem, alem)
     historico_entregas.salvar(
-        os.path.join(pasta, historico_entregas.ARQUIVO), {"versao": 1, "acompanhados": {}, "entregas": entregas}
+        os.path.join(pasta, historico_entregas.ARQUIVO),
+        {"versao": 2, "acompanhados": {}, "entregas": entregas,
+         "recuperacao": {"tentativas": {}, "sem_entrega": [], "feitos": 0, "restantes": 0}},
     )
 
 
@@ -176,12 +205,17 @@ def _gravar_dados_ficticios(pasta: str, agora: datetime) -> None:
         escritor.writerow(["Número do Pedido no Tiny", "Situação", "Código de Rastreio", "Cliente"])
         for pedido, rastreio, cliente, situacao, _ in PEDIDOS:
             escritor.writerow([pedido, situacao, rastreio, cliente])
+    prevista = (agora + timedelta(days=3)).replace(hour=23, minute=59, second=59, microsecond=0).isoformat()
     objetos = {
-        rastreio: {"eventos": [_evento_api(agora, ev) for ev in eventos]}
+        rastreio: {
+            "dtPrevista": prevista,
+            "tipoPostal": {"categoria": "SEDEX", "sigla": "AE"},
+            "eventos": [_evento_api(agora, ev) for ev in eventos],
+        }
         for _, rastreio, _, _, eventos in PEDIDOS
     }
     salvar_cache(os.path.join(pasta, consulta_correios.CACHE_ARQUIVO), objetos, agora)
-    _gravar_entregas_da_semana_anterior(pasta, agora)
+    _gravar_historico_demo(pasta, agora)
 
 
 def _rotular_como_demonstracao(destino: Path) -> None:

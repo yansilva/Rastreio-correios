@@ -6,7 +6,7 @@ O histórico é montado à mão: a página não depende do módulo de histórico
 import sys
 import tempfile
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 TESTS_DIR = Path(__file__).resolve().parent
@@ -169,6 +169,83 @@ class TestPaginaEntregues(unittest.TestCase):
         html = montar_html_entregues(_historico(), AGORA, dados_em=AGORA)
         self.assertIn('<button id="btnTheme" class="btn-theme">', html)
         self.assertIn('<span id="btnThemeText">Escuro</span>', html)
+
+
+HOJE = datetime(2026, 12, 10, 10, 0)
+
+
+def _v2(uf, dia, alem=0, pedido="1"):
+    chegada = datetime(2026, 12, dia, 10, 0)
+    return {
+        "pedido": pedido, "cliente": "", "rastreio": f"AE{uf}{dia}{pedido}BR", "cidade": f"X/{uf}", "uf": uf,
+        "postado_em": None, "entregue_em": chegada.isoformat(), "chegada_em": chegada.isoformat(),
+        "dt_prevista": (chegada - timedelta(days=alem)).replace(hour=23, minute=59, second=59).isoformat(),
+        "servico": "SEDEX", "servico_sigla": "AE", "registrado_em": chegada.isoformat(),
+    }
+
+
+def _hist2(itens, recuperacao=None):
+    return {
+        "versao": 2, "acompanhados": {}, "entregas": {i["rastreio"]: i for i in itens},
+        "recuperacao": recuperacao or {"tentativas": {}, "sem_entrega": [], "feitos": 0, "restantes": 0},
+    }
+
+
+def _secao(html):
+    return html[html.index('<section class="estados-atraso"'):html.index("</section>") + 10]
+
+
+class TestSecaoEstados(unittest.TestCase):
+    def test_no_topo_com_recorrente_destacado(self):
+        itens = [_v2("DF", d, 2 if d <= 3 else 0, str(d)) for d in range(1, 8)] + [
+            _v2("RJ", d, 1 if d == 1 else 0, str(d)) for d in range(1, 7)
+        ]
+        html = montar_html_entregues(_hist2(itens), HOJE, dados_em=HOJE)
+        self.assertLess(html.index('class="estados-atraso"'), html.index('class="entregues-seletor"'))
+        secao = _secao(html)
+        self.assertIn('<tr role="row" class="estado-recorrente">', secao)
+        self.assertIn('<strong>DF</strong> <span class="selo-recorrente">Recorrente</span>', secao)
+        self.assertIn('data-label="Fora do prazo">3 (43%)<', secao)
+        self.assertIn('data-label="Atraso médio">2,0&nbsp;dias<', secao)
+        self.assertEqual(secao.count("selo-recorrente"), 1)
+        self.assertLess(secao.index(">DF<"), secao.index(">RJ<"))
+        self.assertIn("Dados desde 01/12/2026", secao)
+        self.assertIn("fora do prazo: chegou depois da data prevista pelos Correios", secao)
+
+    def test_vazio_poucas_e_fora_da_conta(self):
+        sem_prevista = {**_v2("SP", 2, pedido="9"), "dt_prevista": None}
+        uf_estranha = {**_v2("SP", 3, pedido="8"), "uf": "<b>x", "cidade": "<b>x"}
+        html = montar_html_entregues(_hist2([_v2("PE", 1), sem_prevista, uf_estranha]), HOJE, dados_em=HOJE)
+        secao = _secao(html)
+        self.assertIn("Ainda não há entregas suficientes por estado", secao)
+        self.assertIn("Poucas entregas para avaliar: PE (1)", secao)
+        self.assertIn("2 entregas sem data prevista ou estado ficaram fora da conta.", secao)
+        self.assertNotIn("<b>x", html)
+
+    def test_uma_entrega_fora_da_conta_no_singular(self):
+        sem_prevista = {**_v2("SP", 2, pedido="9"), "dt_prevista": None}
+        secao = _secao(montar_html_entregues(_hist2([sem_prevista]), HOJE, dados_em=HOJE))
+        self.assertIn("1 entrega sem data prevista ou estado ficou fora da conta.", secao)
+
+    def test_recuperando(self):
+        andamento = {"tentativas": {}, "sem_entrega": [], "feitos": 80, "restantes": 240}
+        html = montar_html_entregues(_hist2([], andamento), HOJE, dados_em=HOJE)
+        self.assertIn("Recuperando entregas anteriores: 80 de 320", _secao(html))
+
+    def test_sem_data_a_meta_termina_nos_correios(self):
+        secao = _secao(montar_html_entregues(_hist2([]), HOJE, dados_em=HOJE))
+        self.assertIn("data prevista pelos Correios</p>", secao)
+        self.assertNotIn("Dados desde", secao)
+
+    def test_historico_v1_sem_recuperacao(self):
+        secao = _secao(montar_html_entregues(_historico(_item("1", "2026-11-11T10:00:00")), AGORA, dados_em=AGORA))
+        self.assertIn("Ainda não há entregas suficientes por estado", secao)
+        self.assertNotIn("Recuperando", secao)
+
+    def test_semanas_continuam_iguais(self):
+        html = montar_html_entregues(_hist2([_v2("SP", 9)]), HOJE, dados_em=HOJE)
+        self.assertIn('data-painel-semana="0"', html)
+        self.assertIn('data-painel-semana="1"', html)
 
 
 class TestServidorEntregues(unittest.TestCase):

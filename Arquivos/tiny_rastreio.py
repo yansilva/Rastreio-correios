@@ -57,6 +57,18 @@ def gerar_csv(pedidos: list[dict[str, Any]]) -> tuple[str, int]:
     return service.exportar_csv(pedidos_convertidos, caminho_saida=caminho_csv)
 
 
+def gerar_csv_entregues(pedidos: list[dict[str, Any]]) -> tuple[str, int]:
+    """
+    Gera 'entregues_tiny.csv' com os pedidos já entregues no Tiny (para a recuperação do histórico).
+
+    Retorna (caminho_arquivo, total_gravados).
+    """
+    service = TinyOrderService()
+    pedidos_convertidos = [PedidoTiny.de_dicionario(p) for p in pedidos]
+    caminho_csv = os.path.join(_dir_atual, "entregues_tiny.csv")
+    return service.exportar_entregues_csv(pedidos_convertidos, caminho_saida=caminho_csv)
+
+
 def processar() -> bool:
     """
     Ponto de entrada principal chamado por `executar_rastreio.py` e pela CLI.
@@ -73,6 +85,11 @@ def processar() -> bool:
         if pedidos_extraidos:
             csv_file, total = gerar_csv(pedidos_extraidos)
             print(f"Sucesso! Arquivo '{csv_file}' gerado com {total} rastreios encontrados.")
+            # Lista dos entregues (sem nova chamada ao Tiny): se falhar, o CSV principal já está gravado
+            try:
+                gerar_csv_entregues(pedidos_extraidos)
+            except Exception as e:
+                print(f"Aviso: não foi possível gravar a lista de entregues do Tiny ({e}).")
             return True
         else:
             print("Nenhum pedido encontrado no período.")

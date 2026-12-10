@@ -5,6 +5,7 @@ import re
 import sys
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
@@ -122,6 +123,32 @@ class TestDemonstracaoGeraOsCasos(unittest.TestCase):
         self.assertIn('const pedidosComPrazo = ["41774"];', alerta)
         self.assertIn("marcarComoVisto", alerta)
         self.assertIn('data-urgencia="alta"', frete)
+
+    def test_demo_mostra_estados_com_atraso(self):
+        html = Path(self.caminhos["entregues"]).read_text(encoding="utf-8")
+        secao = html[html.index('<section class="estados-atraso"'):]
+        self.assertIn('<strong>BA</strong> <span class="selo-recorrente">Recorrente</span>', secao)
+        self.assertIn("<strong>MG</strong>", secao)
+        self.assertIn("Poucas entregas para avaliar: PE (2)", secao)
+
+    def test_numeros_dos_estados_da_demo(self):
+        from correios import atraso_estados, historico_entregas
+
+        # A pasta de dados da demo é temporária e some depois; gero a mesma coisa aqui para ler o histórico final
+        with tempfile.TemporaryDirectory() as dados_dir, tempfile.TemporaryDirectory() as saida:
+            demo_data._gravar_dados_ficticios(dados_dir, datetime.now())
+            with patch("sys.stdout", new_callable=io.StringIO):
+                demo_data.consulta_correios.processar(usar_cache=True, pasta_dados=dados_dir, pasta_saida=saida)
+            dados = historico_entregas.carregar(os.path.join(dados_dir, historico_entregas.ARQUIVO))
+        self.assertEqual(dados["versao"], 2)
+        resumo = atraso_estados.resumo_por_estado(dados["entregas"].values(), datetime.now())
+        por_uf = {e.uf: e for e in resumo.avaliados}
+        self.assertEqual((por_uf["BA"].entregas, por_uf["BA"].atrasadas, por_uf["BA"].percentual, por_uf["BA"].recorrente),
+                         (6, 3, 50, True))
+        self.assertEqual((por_uf["MG"].entregas, por_uf["MG"].atrasadas, por_uf["MG"].percentual, por_uf["MG"].recorrente),
+                         (6, 1, 17, False))
+        self.assertEqual(dict(resumo.poucas)["PE"], 2)
+        self.assertEqual(resumo.fora_da_conta, 0)
 
     def test_todas_as_paginas_levam_data_demo_no_body(self):
         for chave in ("relatorio", "atrasados", "entregues", "frete"):

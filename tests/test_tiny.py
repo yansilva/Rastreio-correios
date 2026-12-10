@@ -4,6 +4,8 @@ Suíte de testes automatizados para a camada Tiny ERP.
 Todos os testes utilizam mocks (unittest.mock) sem chamadas de rede ou credenciais reais.
 Compatível tanto com `pytest` quanto com `python -m unittest`.
 """
+import csv
+import io
 import os
 import sys
 import tempfile
@@ -18,6 +20,7 @@ if _raiz not in sys.path:
 if _arquivos not in sys.path:
     sys.path.insert(0, _arquivos)
 
+import consulta_correios
 import requests
 import tiny_rastreio
 from tiny import (
@@ -312,6 +315,41 @@ class TestTinyRetrocompatibilidade(unittest.TestCase):
             with patch("tiny.config.TinyConfig.token", ""):
                 sucesso = tiny_rastreio.processar()
                 self.assertFalse(sucesso)
+
+
+def _p(numero, situacao, rastreio):
+    return PedidoTiny(id=numero, numero=numero, situacao=situacao, codigo_rastreamento=rastreio, cliente=f"Cliente {numero}")
+
+
+class TestEntreguesParaRecuperacao(unittest.TestCase):
+    def test_filtra_so_entregues_com_rastreio_dos_correios(self):
+        pedidos = [_p("1", "ENTREGUE", "AE1BR"), _p("2", "entregue", "AE2BR"), _p("3", "Entregue", "  AE3BR "),
+                   _p("4", "ENTREGUE", "BR4"), _p("5", "Enviado", "AE5BR"), _p("6", "ENTREGUE", None), _p("7", "Cancelado", "AE7BR")]
+        self.assertEqual([p.numero for p in TinyOrderService.filtrar_entregues_para_recuperacao(pedidos)], ["1", "2", "3"])
+
+    def test_exporta_sem_repetir_rastreio(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho, total = TinyOrderService().exportar_entregues_csv(
+                [_p("1", "ENTREGUE", "AE1BR"), _p("2", "ENTREGUE", " AE1BR")], os.path.join(pasta, "entregues_tiny.csv"))
+            with open(caminho, encoding="utf-8") as arquivo:
+                linhas = list(csv.reader(arquivo))
+        self.assertEqual(total, 1)
+        self.assertEqual(linhas[0], ["Número do Pedido no Tiny", "Situação", "Código de Rastreio", "Cliente"])
+        self.assertEqual(linhas[1], ["1", "ENTREGUE", "AE1BR", "Cliente 1"])
+
+    def test_falha_na_lista_de_entregues_nao_derruba_o_tiny(self):
+        with (patch.object(tiny_rastreio, "TinyConfig") as config, patch.object(tiny_rastreio, "buscar_pedidos", return_value=[{"pedido": {}}]),
+              patch.object(tiny_rastreio, "gerar_csv", return_value=("x.csv", 0)),
+              patch.object(tiny_rastreio, "gerar_csv_entregues", side_effect=OSError("disco")),
+              patch("sys.stdout", new_callable=io.StringIO) as saida):
+            config.return_value.token = "t"
+            self.assertTrue(tiny_rastreio.processar())
+        self.assertIn("lista de entregues do Tiny", saida.getvalue())
+
+    def test_nome_do_arquivo_e_o_que_a_consulta_le(self):
+        with patch.object(TinyOrderService, "exportar_entregues_csv", return_value=("", 0)) as exportar:
+            tiny_rastreio.gerar_csv_entregues([])
+        self.assertEqual(os.path.basename(exportar.call_args.kwargs["caminho_saida"]), consulta_correios.CSV_ENTREGUES_TINY)
 
 
 if __name__ == "__main__":

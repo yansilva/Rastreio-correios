@@ -552,6 +552,31 @@ Modelo: o vazio do Frete, o melhor da 26ª crítica. Substitui o vazio antigo, q
 - **Dias:** acima de 7 dias, `.dias-badge.urgencia-baixa` (âmbar, decisão do usuário).
 - **Semana vazia:** só o estado vazio.
 
+### Estados com atraso recorrente (`.estados-atraso`, página Entregues, definido em 2026-12-10)
+Plano: `docs/superpowers/plans/2026-12-10-atraso-por-estado.md`, Tarefa 7 (marcação, classes e textos fixos lá; não mudar). Spec: `docs/superpowers/specs/2026-12-10-atraso-por-estado-design.md`. Primeiro filho de `<main id="conteudo">`, antes de `.entregues-seletor`. É leitura de padrão, não fila de trabalho: não tem botão nem link, e não deve parecer urgente.
+- **Separação das semanas, sem competir com elas:**
+  - A seção é uma caixa própria: fundo Superfície, borda `--color-border`, raio de 10px (`--radius-lg`), 16×20px de espaço interno (12×12px até 640px), margem inferior de 24px antes do seletor de semana. Sem sombra e sem fundo tingido.
+  - Título `h2#titulo-estados` em 16px peso 600, Tinta (abaixo do h1 da página e no mesmo peso dos títulos de bloco), margem 0 0 4px. Sem ícone.
+  - `.estados-meta` em 13px, Tinta Discreta, margem 0 0 12px; quebra linha à vontade (no celular os " · " podem cair no começo da linha, sem problema).
+  - A tabela de dentro (`.table-wrapper` + `.estados-tabela`) não repete a caixa: dentro da seção, `.table-wrapper` fica sem borda, sem fundo e sem raio próprios (a caixa é a seção), e a tabela ocupa no máximo 640px de largura (4 colunas curtas não se esticam em 1440px). Cabeçalho igual ao das outras tabelas (12px/600, Tinta Discreta, fundo Superfície 2).
+  - Números: `tabular-nums`, alinhados à direita em Entregas, Fora do prazo e Atraso médio (Estado à esquerda). "2,1&nbsp;dias" não quebra.
+- **Linha recorrente e selo "Recorrente" (família âmbar, a do atraso):**
+  - Um significado por cor: no painel, âmbar/laranja/vermelho são a escala de atraso. "Recorrente" quer dizer atraso que se repete, então usa o âmbar (`--color-warning-*`), o degrau mais baixo da escala: chama atenção sem dizer "crítico". Não usar vermelho (urgência de um pedido), roxo (aviso dos Correios), azul (status/ação) nem verde.
+  - `tr.estado-recorrente`: barra de 3px à esquerda na primeira célula (`box-shadow: inset 3px 0 0 var(--color-warning)`) e a UF em `<strong>` (peso 700). Sem fundo tingido na linha: o fundo fica para o selo, e a linha continua legível no hover (Superfície 2).
+  - `span.selo-recorrente`: selo como os outros (`.badge`): 12px peso 600, 2×8px, raio de 6px (`--radius-sm`), fundo `--color-warning-bg`, texto `--color-warning-text`, borda 1px `--color-warning-border`, `white-space: nowrap`, 6px à esquerda da UF. Sem bolinha e sem ícone.
+  - Contraste medido (AA, 4,5:1):
+    - Claro: texto #92400e sobre #fef3c7 = 6,37:1. Barra #b45309 sobre branco = 5,02:1 (não precisa de 3:1 por ser decorativa, mas passa).
+    - Escuro: #fbbf24 sobre o fundo a 15% = 8,63:1 sobre #151a21 e 7,93:1 sobre #1b212a (hover). Barra #fbbf24 = 10,47:1.
+    - A borda do selo (#fde68a no claro, 1,12:1) é decorativa; quem separa o selo é o fundo e o texto.
+- **Notas (`p.estados-nota`):** 13px, Tinta Discreta, margem 8px 0 0, sem ícone, sem cor de status, sem caixa. Ordem fixa do plano: recuperação logo abaixo da meta; "Poucas entregas para avaliar" e "fora da conta" depois da tabela (ou do vazio). Os três são informação, não alerta: nenhum leva âmbar. Os números da recuperação ("80 de 320") e as quantidades em `tabular-nums`.
+- **Sem estado avaliado:** o `.empty-state` padrão (`estado_vazio_html`, ícone neutro, título 20px) dentro da seção, no lugar do `.table-wrapper`; com a seção já sendo caixa, o vazio de dentro fica sem borda e sem fundo próprios e com 24×16px de espaço interno. As notas continuam abaixo.
+- **Por largura:**
+  - **641px ou mais:** tabela de 4 colunas, largura máxima 640px, à esquerda da seção. Linha de 44px.
+  - **Até 640px:** cada `tr` vira um cartão como na tabela da semana (`thead` oculto para a tela e mantido para o leitor; `td::before` com o `data-label` em 12px/600 Tinta Discreta). Cartão em grade de 2 colunas: Estado (com o selo) ocupa a linha toda em cima; Entregas, Fora do prazo e Atraso médio embaixo, em 3 colunas iguais de rótulo sobre valor. Separação entre cartões por divisória de 1px `--color-border`; a barra âmbar de 3px fica na borda esquerda do cartão recorrente.
+  - **360px:** nada de rolagem lateral; os três números cabem em 3 colunas (≈100px cada); o selo nunca quebra e desce para baixo da UF se faltar espaço.
+- **Leitor de tela:** a `section` é anunciada pelo título "Estados com atraso recorrente" (`aria-labelledby`); a tabela pelo `caption` (`.sr-only`, "Entregas fora do prazo por estado, últimos 90 dias"); "Recorrente" é texto do selo, lido junto da UF ("DF Recorrente"), sem `aria-label` nem `title`. Cor e barra não carregam informação sozinhas. Os `role` explícitos da marcação ficam: eles mantêm a semântica de tabela quando o CSS muda o `display` no celular.
+- **Tema:** tudo por token; nenhum valor de cor fixo.
+
 ### Página Opções de Frete (`opcoes_frete.html`)
 - CSS embutido em `Arquivos/frete/report.py`, com os mesmos tokens (repetidos lá) e a mesma pilha de fontes.
 - Cada serviço é uma linha de ~44px (desktop) com Serviço | Preço | Prazo | Selos; preço em 16px peso 600 tabular. No celular, 2 colunas e serviço único na linha toda.
