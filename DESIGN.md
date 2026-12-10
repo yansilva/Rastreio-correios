@@ -360,6 +360,7 @@ Bordas sempre de 1px. A timeline usa trilho de 3px em `--color-border`. Nenhum a
 - Fundo Superfície, borda `--color-border`, raio de 10px, sem sombra; hover com borda forte e `--shadow-md`.
 - **Cabeçalho (`.order-header`):** fundo Superfície (não mais cinza) e borda inferior de 1px; 14×16px. À esquerda, "#43122" e o cliente em Title; abaixo, o rastreio em mono 13px. À direita, o selo, "Último evento hoje" e "Copiar rastreio".
 - **Situação no Tiny (`.order-tiny-status`):** só aparece quando a situação do Tiny diverge do status dos Correios (decisão do usuário, 2026-11-24). Quando confirma o que os Correios já dizem (por exemplo, "Enviado" com o pedido em trânsito), a linha não é renderizada. **Pedido não enviado** (`nao_enviado`, os Correios ainda não têm o objeto): a linha **nunca aparece** (21ª crítica, 2026-11-30, aprovado pelo usuário; substitui a regra da 19ª). O Tiny vira "Enviado" quando a etiqueta é emitida, antes da postagem: isso é o fluxo normal, não divergência. O caso que importa, etiqueta parada há mais de 2 dias, já aparece no selo âmbar "Sem postagem", com a divergência dele. O resto da regra continua igual. Quem decide se diverge é o backend (`Arquivos/correios/cards.py`); o frontend não esconde por CSS. O selo "Tiny desatualizado" continua para a divergência que pede ação.
+- **Celular (≤640px), `.order-meta`:** flex com quebra (`flex-wrap: wrap`, 6×8px de espaço), como na Compacta: selo, "Último evento" e "Copiar rastreio" vão para a linha de baixo quando não cabem, nunca se sobrepõem (antes, em 360px, o selo Crítico cobria "Último evento" em 14px).
 - **Evento:** data em Secondary tabular, texto em Body, local em peso 600.
 - **Timeline:** trilho de 3px em `--color-border`, bolinha de 10px. Evento crítico pinta bolinha e trilho na cor do status, sem fundo tingido.
 - **Encerrados (`.order-closed`):** título em Tinta Discreta, no fim da lista.
@@ -371,6 +372,17 @@ Aprovado pelo usuário. Com os primeiros atrasados reais, a página mostrava "Em
 - **Celular (≤640px):** a célula Status deixa de ser `.col-secundaria` e aparece no cartão logo depois de "Dias", com o rótulo "Status". Assim, a retirada atrasada mostra "4 dias · Atenção" e "Aguardando retirada". Último Evento, Postagem e Local continuam secundários.
 - **Colunas no desktop:** "Último Evento" é a coluna que explica o atraso e fica com o maior espaço: `min-width: 220px`, texto inteiro, quebrando linha, sem reticências nem `line-clamp`. "Dias", "Status" e "Ações" ficam do tamanho do conteúdo (`width: 1%; white-space: nowrap`). Em 1440px, antes: Último Evento 115px e cortado, Dias 153px, Ações 156px, linha de 113px.
 - Totais (Total, Crítico, Alto, Atenção) e escala de cores continuam iguais.
+- **Aviso na célula Status (26ª crítica, aprovado pelo usuário em 2026-12-09):** no celular o "Último Evento" some, e o Aviso dos Correios ia junto. O backend (`_linha_de_atrasado`) escreve o selo curto também na célula Status, depois do selo de status (e da retirada curta, se houver):
+  ```html
+  <td data-label="Status">
+    <span class="badge badge-blue">Em trânsito</span>
+    <span class="badge badge-purple badge-aviso badge-aviso-status" title="Aviso dos Correios: {texto}">Aviso</span><span class="sr-only status-aviso-sr"> Aviso dos Correios: {texto}</span>
+  </td>
+  ```
+  - **Só até 640px:** `.badge-aviso-status` e `.status-aviso-sr` ficam `display: none` acima de 640px, onde o "Último Evento" já mostra o aviso. Até 640px aparecem, e o selo de "Último Evento" (oculto) não é lido duas vezes, porque a célula inteira está oculta.
+  - Selo e cor iguais aos da Compacta (roxo, texto "Aviso"); no celular, na mesma linha do selo de status quando couber, quebrando para baixo quando não.
+- **Ações empilhadas só aqui:** no Atrasados, "Copiar rastreio" e "Copiar endereço" ficam um embaixo do outro na coluna Ações (`flex-direction: column; align-items: stretch`, `min-width: 140px`). A regra é escopada a `table:has(td[data-label="Último Evento"])` e nunca vale para a Tabela do Painel, onde as ações ficam numa linha (a regra sem escopo deixava toda linha da Tabela com 97px).
+- **Larguras (desktop):** ver "Tabelas".
 
 ### Endereço de retirada (`.order-retirada`, definido em 2026-12-05)
 Aprovado pelo usuário. Os Correios mandam no evento LDI o endereço da agência, e hoje o cartão mostra só "CAMPINAS/SP" no histórico. O operador precisa do endereço completo para passar ao cliente.
@@ -383,6 +395,8 @@ Aprovado pelo usuário. Os Correios mandam no evento LDI o endereço da agência
   - **Não inventar acentos:** "GLICERIO" vira "Glicerio", não "Glicério". Um acento errado é pior que um que falta.
   - Por que converter: a linha tem cerca de 80 caracteres, e em caixa-alta fica difícil de ler e de colar numa mensagem ao cliente. O histórico continua mostrando o local em caixa-alta, como veio.
 - **CEP:** "CEP " seguido de `<code>` com o formato 00000-000 (fonte mono, 13px). Se não tiver 8 dígitos, sai como veio.
+  - **Sem quebra (26ª crítica):** `.order-retirada-cep { white-space: nowrap; }`. "CEP 13012-970" quebra antes do bloco, nunca no espaço nem no hífen (em 360px saía "13012-" numa linha e "970" na outra). Vale para cartão, Compacta e a retirada curta.
+  - **Retirada curta sem endereço:** se só houver cidade/UF, o `.sr-only` e o `title` não são gerados (o texto visível já diz tudo; antes o leitor de tela ouvia a cidade duas vezes).
 - **Visual (neutro, não é alerta; quem pede ação é o selo âmbar):**
   - Linha própria logo abaixo do `.order-header`, antes do aviso e da timeline. Fundo `--color-surface-hover` (Superfície 2), sem borda, raio de 6px, 8×12px de espaço interno, 12px de margem lateral e 8px acima.
   - Ícone `i-building` de 16px (o mesmo do chip de retirada) em Tinta Discreta. Não usar `i-map-pin`, que já é "Saiu para entrega".
@@ -455,7 +469,7 @@ Status de quando o último evento (ignorando os avisos) é "Objeto saiu para ent
 - **Contraste (AA):** claro 5,25:1; escuro #2dd4bf sobre o fundo a 15% dá 7,33:1 sobre #151a21 e 6,73:1 sobre #1b212a.
 - **Linha de atraso (`.order-atraso`), regra geral:** aparece **sempre que o pedido está atrasado e o selo não é o de atraso**, ou seja, em "Aguardando retirada" e em "Saiu para entrega" (retirada aprovada pelo usuário na 18ª crítica, 2026-11-25). O selo continua o de status; a linha mostra o atraso. Quando o selo já é o de atraso, a linha não aparece.
 - **Atrasado e saiu para entrega:** o selo é "Saiu para entrega" (decisão do usuário). O atraso aparece numa linha `.order-atraso` logo depois do selo: ícone `i-clock` e "Atrasado · 8 dias · Crítico", em 13px peso 500 tabular, na cor da escala (`--color-danger`, `--color-high-text` ou `--color-warning-text`), sem fundo nem borda. O pedido continua em Atrasados (faixa e filtro). No celular, a linha fica abaixo do selo.
-- **Filtro:** `.filter-pill[data-filter="saiu_para_entrega"]`, "Saiu para entrega", ícone `i-map-pin`, logo depois de "Em trânsito". Estilo neutro como os outros. Vazio: "Nenhum pedido saiu para entrega."
+- **Filtro:** `.filter-pill[data-filter="saiu_para_entrega"]`, "Saiu para entrega", ícone `i-map-pin`, logo depois de "Em trânsito". Estilo neutro como os outros. Vazio: o `.empty-state` padrão de filtro, "Nenhum pedido neste filtro" (ver "Estado vazio").
 - **Faixa de ação e resumo:** não mudam. O status não pede ação.
 - **Compacta e Tabela:** o selo; quando atrasado, o texto de atraso abaixo dele (na Tabela, na célula Status).
 - **Legenda:** entra em "O que significam os status?", depois de "Aguardando retirada".
@@ -478,10 +492,45 @@ Aprovado pelo usuário na 21ª crítica. Os pedidos "Não enviado" no fluxo norm
 - Linhas de 44px no desktop, divisória de 1px; hover com fundo Superfície 2. Códigos em mono; números e datas tabulares.
 - Cliente com no máximo 2 linhas (`-webkit-line-clamp: 2`) e o nome completo no `title`.
 - O resto (larguras fixas a partir de 1024px, rolagem do contêiner entre 641 e 1023px, ações numa linha, celular sem Tabela) continua.
+- **Larguras (26ª crítica, 2026-12-09).** Regra geral: código, data, número, selo e botão nunca quebram (`white-space: nowrap`, coluna do tamanho do conteúdo com `width: 1%`); só texto livre (Cliente, Último Evento, Cidade) quebra. Nada estoura a célula: quem não cabe no contêiner rola dentro do `.table-wrapper`, nunca por cima da coluna vizinha.
+  - **Tabela do Painel, 641–1023px:** esconder "Tiny" e "Último evento" (presentes para o leitor de tela via `.col-secundaria`); Pedido, Cliente, Rastreio, Status e Ações ficam. Cliente com `min-width: 140px`. Se ainda faltar espaço, rola o contêiner. Ações numa linha (Copiar rastreio + Ver cartão), linha de 44–56px.
+  - **Atrasados:** Pedido, Rastreio, Postagem, Dias, Status, Local e Ações com `width: 1%; nowrap`; Cliente `min-width: 140px`; Último Evento com o resto (`min-width: 220px`). Entre 641 e 1023px, Postagem e Local viram `.col-secundaria` (ocultas), o resumo vira 2×2, não 3+1, e as larguras mínimas baixam: Último Evento 160px e Cliente 100px (abaixo de 768px, 125px e 76px). Com 220/140px a tabela rolava ~90px em 768px; assim, sem a coluna Status, cabe sem rolar de 641 a 1440px. Com a coluna Status (só quando os status se misturam), rola dentro do `.table-wrapper`.
+    - **Com a coluna Status, a partir de 1024px (F2 do QA, 2026-12-09):** Local 100px (sem espremer), Último Evento `min-width: 180px`, Cliente `min-width: 96px`; de 1024 a 1099px a Postagem sai da tela (`.col-secundaria`).
+    - **Com a coluna Status, de 641 a 1023px:** o Cliente **fica visível** (o operador liga para o cliente; sem o nome, a linha não serve para isso). Quem sai da tela é o **Último Evento** (`.col-secundaria`, presente para o leitor de tela), como já acontece no celular. O motivo do atraso continua visível porque o selo de Status e o selo curto "Aviso" (`.badge-aviso-status`) passam a aparecer até 1023px nesse caso, não só até 640px. Cliente com `min-width: 100px` (76px abaixo de 768px). Se ainda faltar espaço, rola o `.table-wrapper`.
+  - **Entregues:** Rastreio com `width: 1%; nowrap` e o botão Copiar ao lado em 13px na fonte do corpo (não mono); Cidade `min-width: 120px` com quebra (FLORIANOPOLIS/SC quebra, não invade "Postado em"); Dias `width: 1%; nowrap`; Postado em e Entregue em com `width: 14%` a partir de 1024px e 20–23% abaixo disso, sem quebrar. Entre 641 e 1023px, Cidade e Postado em ficam ocultas na tela (como no celular).
+- **"Ver cartão" (Tabela → Cartões):** o cartão de destino para a 16px do topo (`scroll-margin-top: 16px` em `.order-card`) e ganha destaque breve: classe `.is-destacado` por 1,6 s, com anel `box-shadow: 0 0 0 2px var(--color-primary)` que some com a transição padrão. Com `prefers-reduced-motion: reduce`: rolagem sem `smooth` e anel fixo por 1,6 s, sem transição. O foco vai para o título do cartão (`tabindex="-1"`). Se o cartão estiver num grupo fechado, o grupo abre antes.
 
-### Estado vazio (`.empty-state`)
-- Caixa com fundo Superfície, borda `--color-border`, raio de 10px, 16px de espaço interno, alinhada à esquerda: ícone de 18px num círculo de 36px (fundo `--color-success-bg`, traço `--color-success-text`), título em 14px peso 600 e explicação em Tinta Discreta, com a ação como link na mesma linha ("Ver o painel").
-- Vale para "Nada atrasado", "Nenhuma entrega nesta semana" e "Nenhum pedido em aberto" do frete. Sem emoji.
+### Estado vazio (`.empty-state`, padrão único, aprovado pelo usuário na 26ª crítica, 2026-12-09)
+Modelo: o vazio do Frete, o melhor da 26ª crítica. Substitui o vazio antigo, que era alinhado à esquerda, tinha check verde em todo caso, título de 14px em Tinta Discreta e a ação esticada até 958px.
+- **Marcação (sempre esta; sem `style=`, sem emoji):**
+  ```html
+  <div class="empty-state" role="status">            <!-- role só no vazio que aparece depois de uma ação (busca/filtro) -->
+    <span class="empty-icon"><svg class="icon icon-inbox" aria-hidden="true" focusable="false"><use href="#i-inbox"></use></svg></span>
+    <h2 class="empty-titulo">Nenhum pedido em acompanhamento</h2>
+    <p class="empty-texto">Os pedidos enviados do Tiny já foram entregues ou ainda não têm rastreio.</p>
+    <div class="empty-acoes"><a class="btn-limpar" href="relatorio_rastreio.html">Ver o painel</a></div>   <!-- só quando há ação -->
+  </div>
+  ```
+  - Notícia boa: `class="empty-state empty-state-ok"` e ícone `i-check-circle`.
+  - Ação que é botão (limpar busca): `<button type="button" class="btn-limpar">Limpar busca</button>` dentro de `.empty-acoes`.
+  - Sem `.empty-texto` quando não há explicação útil; sem `.empty-acoes` quando não há ação.
+  - Na Tabela, o `td` não é a caixa: `<tr><td colspan="N" class="empty-cell"><div class="empty-state" role="status">…</div></td></tr>`. O `td.empty-cell` fica sem padding e sem borda.
+- **Visual:**
+  - Caixa: fundo Superfície, borda `--color-border`, raio de 10px (`--radius-lg`), texto centralizado, 48×20px de espaço interno (32×16px até 640px; 32×20px no vazio de busca, `.empty-state.filtro-vazio`).
+  - Ícone: 28px, `--color-text-subtle`, 10px abaixo. Em `.empty-state-ok`, `--color-success-text`. Sem círculo de fundo.
+  - Título `.empty-titulo`: 20px peso 700 (16px até 640px), Tinta (`--color-text-main`), margem 0 0 6px.
+  - Texto `.empty-texto`: 14px, Tinta Discreta, `max-width: 48ch`, centralizado com `margin-inline: auto`, margem inferior de 16px.
+  - Ação `.empty-acoes`: `display: flex; justify-content: center`; o botão é o Secondary (`.btn-limpar`), na largura do texto, nunca esticado; 36px no desktop, 44px no celular.
+- **Textos de cada vazio:**
+  | Onde | Ícone | Título | Texto | Ação |
+  |---|---|---|---|---|
+  | Painel sem pedidos (`LISTA_VAZIA_HTML`, backend) | `i-inbox` | Nenhum pedido em acompanhamento | Os pedidos enviados do Tiny já foram entregues ou ainda não têm rastreio. | — |
+  | Busca/filtro sem resultado no Painel (`#noResults` em Cartões e Compacta; `td.empty-cell` na Tabela; frontend, `preencherVazio`) | `i-search` | Nenhum pedido encontrado para “termo” (sem termo: "Nenhum pedido neste filtro") | — | Limpar busca (ou "Limpar filtros") |
+  | Atrasados vazio (backend, `consulta_correios.py`) | `i-check-circle`, `.empty-state-ok` | Nada atrasado | Nenhum pedido está há mais de 3 dias em trânsito. | Ver o painel (link) |
+  | Entregues sem entregas (backend, `pagina_entregues.py`) | `i-inbox` | Nenhuma entrega nesta semana / Nenhuma entrega na semana anterior (segue a semana mostrada) | Entregas aparecem aqui quando os Correios confirmam a entrega. | — |
+  | Frete sem pedidos e busca vazia | já seguem o padrão | | | |
+  - Verde só em "Nada atrasado" e em "Nenhum pedido em aberto com aviso dos Correios" (boa notícia). Este último é a única busca/filtro vazio com `.empty-state-ok`: o filtro "Com aviso" vazio quer dizer que nenhum pedido tem problema. Os demais vazios de busca e filtro nunca são verdes: não achar não é bom nem ruim.
+- **CSS: o que reaproveitar.** As regras de `.empty-state`, `.empty-icon`, `h2`, `p` e `.filtro-vazio` de `web/css/frete.css` (392–405) sobem para `web/css/main.css` como componente comum (main.css porque é a folha que todas as páginas carregam; a página de Frete carrega só `main.css` e `frete.css`), com os nomes `.empty-titulo`, `.empty-texto`, `.empty-acoes` e `.empty-state-ok`. Saem: os blocos antigos de `.empty-state` em `components.css` (≈1009, 1472–1529, 2635, 2791–2850, com `.emoji`, o círculo verde e o `.btn-link` esticado) e a cópia em `frete.css`. O Frete passa a usar o comum (o `report.py` só troca `h2`/`p` pelas classes novas). `.empty-state[hidden] { display: none; }` continua.
 
 ### Inputs / Fields
 - **Busca (`.search-input`):** 40px, raio de 8px, borda `--color-border-strong`, lupa de 16px em Tinta Sutil, placeholder em Tinta Sutil. Foco: borda azul e anel de 3px a 15%.
@@ -507,11 +556,15 @@ Aprovado pelo usuário na 21ª crítica. Os pedidos "Não enviado" no fluxo norm
 - CSS embutido em `Arquivos/frete/report.py`, com os mesmos tokens (repetidos lá) e a mesma pilha de fontes.
 - Cada serviço é uma linha de ~44px (desktop) com Serviço | Preço | Prazo | Selos; preço em 16px peso 600 tabular. No celular, 2 colunas e serviço único na linha toda.
 - **Resumo no celular:** rótulos curtos ("Pedidos", "Menor frete", "Prazo > 3 dias"); os números dos pedidos do menor frete só no desktop. O link continua levando ao cartão.
+- **Alerta de prazo (26ª crítica, aprovado pelo usuário em 2026-12-09):** a chave `alerta_prazo_v2_<pedidos>` só é gravada quando o operador fecha o alerta (botão, Esc ou clique fora), nunca ao aparecer. Recarregar a página sem fechar mostra o alerta de novo. Ao abrir, o script guarda `document.activeElement`; ao fechar, devolve o foco a ele (se ainda existir e for focável; senão, ao `#main`/primeiro título da página), nunca ao `body`. Texto no singular com um pedido ("O pedido 43774 possui…").
 
 ### Toasts
 - **Cores:** `--color-success` (cópia e atualização), `--color-danger` (erro e "Copie manualmente"), `--color-warning` (cooldown e "Tabela indisponível no celular") e `--color-primary` por padrão; o texto usa `--console-bg` ou `--console-text`, o que tiver mais contraste. Raio de 8px.
 - **Sucesso:** `role="status"`, `aria-live="polite"`; a cópia some em 2 s, os demais em 3,5 s.
 - **Erro:** `role="alert"`, fica até "Fechar"; falha dupla de cópia mostra "Copie manualmente: CÓDIGO".
+- **Espera não é erro (26ª crítica):** tempo de espera (429) é sempre aviso âmbar, `role="status"`, ícone ⏳ e nunca ❌, tanto na Consulta quanto no "Recarregar dados salvos". No Recarregar: toast "⏳ Aguarde 0:25 para recarregar os dados salvos." e o item do menu fica `aria-disabled="true"` com o rótulo "Disponível em 0:25", contando a cada segundo (a mesma `tempoEspera` da Consulta), e volta sozinho ao zerar. Sem `disabled` (o foco não cai no body).
+- **Textos de erro dizem o que fazer:** "Não foi possível recarregar os dados salvos. Tente de novo; se continuar, clique em Consultar Tiny e Correios." · "Não há dados salvos. Clique em Consultar Tiny e Correios primeiro." · "Servidor fora do ar. Confira se o painel está rodando e tente de novo." · "O motivo está no terminal da página" (não "acima"). Quando a consulta falha antes do streaming, a linha do erro também vai para o terminal, que não fica parado em "Conectando…".
+- **Celular (≤640px):** largura `calc(100% - 24px)`, centralizado (12px de cada lado), no topo; texto quebra em até 3 linhas. "Fechar" com 44px de altura mínima e 44px de largura mínima, em todas as larguras (também no desktop).
 
 ### Console (SSE)
 - Fundo `--console-bg`, cabeçalho `--console-header`, texto claro em mono de 13px (0.8125rem); linhas com borda esquerda de 2px por nível. Os três pontos decorativos continuam.

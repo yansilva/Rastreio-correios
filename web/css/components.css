@@ -1006,17 +1006,6 @@ tbody tr:hover {
 .dias-badge.urgencia-media { background: var(--color-high-bg); color: var(--color-high-text); }
 .dias-badge.urgencia-baixa { background: var(--color-warning-bg); color: var(--color-warning-text); }
 
-.empty-state {
-    text-align: center;
-    padding: 48px 20px;
-    color: var(--color-text-muted);
-}
-
-.empty-state .emoji {
-    font-size: 1.75rem;
-    margin-bottom: 10px;
-}
-
 /* ==========================================================================
    Responsividade Mobile
    ========================================================================== */
@@ -1175,12 +1164,6 @@ h1 .icon {
 .dash-icon-green  { color: var(--color-success); }
 .dash-icon-purple { color: var(--color-purple); }
 .dash-icon-red    { color: var(--color-danger); }
-
-.emoji .icon {
-    width: 1em;
-    height: 1em;
-    color: var(--color-text-subtle);
-}
 
 /* Botão de tema: mostra o ícone do tema de destino (sol no escuro, lua no claro) */
 .btn-theme .icon-sun { display: none; }
@@ -1523,12 +1506,6 @@ h1 .icon {
 .theme-switching *::before,
 .theme-switching *::after {
     transition: none !important;
-}
-
-/* Estado vazio com saída própria (limpar busca ou voltar a todos os pedidos) */
-.empty-state .btn-link {
-    margin-top: 8px;
-    min-height: 44px;
 }
 
 /* Celular: o primeiro pedido tem que aparecer logo, sem uma tela inteira de cabeçalho e resumo */
@@ -2631,8 +2608,7 @@ main.orders-list {
 .summary-card,
 .order-card,
 .table-wrapper,
-.action-strip,
-.empty-state {
+.action-strip {
     border-radius: var(--radius-lg);
     box-shadow: none;
     transition: var(--transition);
@@ -2787,63 +2763,11 @@ thead th {
     border-radius: var(--radius-sm);
 }
 
-/* Estado vazio: ícone num círculo de 36px, texto alinhado à esquerda, ação como link */
-.empty-state {
-    display: grid;
-    grid-template-columns: 36px 1fr;
-    column-gap: 12px;
-    row-gap: 2px;
-    align-items: center;
-    text-align: left;
-    padding: 16px;
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-}
-
-/* hidden precisa vencer o display:grid acima: sem isso, o estado vazio fica na tela depois de filtrar ou limpar a busca */
-.empty-state[hidden] {
-    display: none;
-}
-
-.empty-state .emoji {
-    grid-row: 1 / span 3;
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--color-success-bg);
-    color: var(--color-success-text);
-}
-
-.empty-state .emoji .icon {
-    width: 18px;
-    height: 18px;
-}
-
-.empty-state h2,
-.empty-state p,
-.empty-state .btn-link {
-    grid-column: 2;
-}
-
 /* Rastreio em monoespaçada: na Tabela do painel e em Entregues (código de rastreio, não texto corrido) */
 .orders-table td[data-label="Rastreio"],
 .table-wrapper td[data-label="Rastreio"],
 .entregues-rastreio {
     font-family: var(--font-mono);
-}
-
-/* Estado vazio compacto: título em 14px, sem margens padrão do navegador */
-.empty-state h2 {
-    font-size: 0.875rem;
-    font-weight: 600;
-    margin: 0;
-}
-
-.empty-state p {
-    margin: 0;
 }
 
 /* Pesos: no máximo 600 no texto (DESIGN.md, "Hierarchy") */
@@ -3143,10 +3067,18 @@ b,
         font-size: 0.8125rem;
     }
 
-    /* O selo de Status ("Aguardando retirada") quebra em duas linhas em vez de alargar a coluna */
+    /* O selo de Status não quebra de linha; a coluna tem um limite de largura e a forma curta da retirada ("Retirar em Centro,
+       Campinas/SP") quebra dentro dela */
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Status"] {
+        max-width: 170px;
+    }
+
     .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Status"] .badge {
-        white-space: normal;
-        text-align: center;
+        white-space: nowrap;
+    }
+
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Rastreio"] code {
+        white-space: nowrap;
     }
 
     .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Cliente"] {
@@ -3160,6 +3092,7 @@ b,
 
     .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Local"] {
         max-width: 100px;
+        overflow-wrap: anywhere;
     }
 
     .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Dias"],
@@ -3168,13 +3101,12 @@ b,
     }
 }
 
-/* Atrasados entre 641 e 1099px: o contêiner é mais estreito que os 1040px; a tabela cabe sem rolagem lateral porque as colunas
-   podem quebrar (rastreio, selo de dias, botão) e os rótulos e o Status ficam menores. Último Evento tem no mínimo 125px
-   (160px a partir de 900px) e quebra em duas linhas sem cortar. */
-@media (min-width: 641px) and (max-width: 1099px) {
+/* Atrasados entre 641 e 1023px (DESIGN.md, 26ª crítica): Postagem e Local saem da tela (como no celular); código, data, número,
+   selo e botão não quebram; só texto livre (Cliente, Último Evento) quebra. Último Evento tem no mínimo 160px e Cliente 100px
+   (o DESIGN pede 220 e 140, o que rolaria o contêiner em 768px: aqui a tabela ainda cabe sem rolagem lateral). */
+@media (min-width: 641px) and (max-width: 1023px) {
     .table-wrapper table:has(td[data-label="Último Evento"]) th,
     .table-wrapper table:has(td[data-label="Último Evento"]) td {
-        white-space: normal;
         padding-left: 6px;
         padding-right: 6px;
     }
@@ -3184,18 +3116,6 @@ b,
         letter-spacing: 0.02em;
     }
 
-    .table-wrapper table:has(td[data-label="Último Evento"]) .dias-badge {
-        white-space: normal;
-    }
-
-    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Rastreio"] code {
-        overflow-wrap: anywhere;
-    }
-
-    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Último Evento"] {
-        min-width: 125px;
-    }
-
     /* O texto do evento quebra em quantas linhas precisar (sem o corte em 2 linhas com reticências) */
     .table-wrapper table:has(td[data-label="Último Evento"]) .evento-texto {
         display: block;
@@ -3203,33 +3123,20 @@ b,
         -webkit-line-clamp: unset;
     }
 
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Último Evento"] {
+        min-width: 160px;
+    }
+
     .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Cliente"] {
-        min-width: 76px;
-    }
-
-    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Local"] {
-        max-width: 76px;
-    }
-
-    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Postagem"] {
-        font-size: 0.75rem;
+        min-width: 100px;
     }
 
     .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Status"] .badge {
         padding: 2px 6px;
         font-size: 0.6875rem;
     }
-}
 
-@media (min-width: 900px) and (max-width: 1099px) {
-    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Último Evento"] {
-        min-width: 160px;
-    }
-}
-
-/* Até 799px nem isso basta: Postagem e Local saem (como já saem no celular). O cabeçalho não tem data-label,
-   então a posição vem do nth-child, com ou sem a coluna Cliente */
-@media (min-width: 641px) and (max-width: 799px) {
+    /* O cabeçalho não tem data-label: a posição vem do nth-child, com ou sem a coluna Cliente */
     .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Postagem"],
     .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Local"],
     .table-wrapper table:has(td[data-label="Cliente"]):has(td[data-label="Último Evento"]) thead th:nth-child(4),
@@ -3237,6 +3144,18 @@ b,
     .table-wrapper table:not(:has(td[data-label="Cliente"])):has(td[data-label="Último Evento"]) thead th:nth-child(3),
     .table-wrapper table:not(:has(td[data-label="Cliente"])):has(td[data-label="Último Evento"]) thead th:nth-child(6) {
         display: none;
+    }
+}
+
+/* Entre 641 e 767px os mínimos caem mais um pouco (Último Evento 125px, Cliente 76px) para a tabela de hoje (sem a coluna Status)
+   caber em 641px sem rolagem lateral */
+@media (min-width: 641px) and (max-width: 767px) {
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Último Evento"] {
+        min-width: 125px;
+    }
+
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Cliente"] {
+        min-width: 76px;
     }
 }
 
@@ -3259,23 +3178,27 @@ b,
 /* Compacta no desktop: selo, idade e botão ficam numa linha; a linha de atraso, o "Aviso" e o resto empilham logo abaixo do selo.
    Sem isso, o cartão com atraso fica largo demais, a meta cai para a 2ª linha do cabeçalho e o selo muda de lugar */
 @media (min-width: 641px) {
+    /* Colunas: selo | Aviso | divergência do Tiny | idade | botão. Colunas sem item ficam com largura 0 (sem gap de coluna: o
+       espaço é a margem dos itens, 6px entre selos), então o "Aviso" não desce à toa: só quebra se faltar largura */
     .orders-list.is-compact .order-meta {
         display: grid;
-        grid-template-columns: auto auto auto;
+        grid-template-columns: auto auto auto auto auto;
         justify-content: end;
         align-items: center;
-        gap: 4px 12px;
+        column-gap: 0;
+        row-gap: 4px;
     }
 
     .orders-list.is-compact .order-meta > .badge:first-child { grid-column: 1; grid-row: 1; }
-    .orders-list.is-compact .order-meta > .order-age { grid-column: 2; grid-row: 1; }
-    .orders-list.is-compact .order-meta > .btn-copy { grid-column: 3; grid-row: 1; }
+    .orders-list.is-compact .order-meta > .badge-aviso { grid-column: 2; grid-row: 1; margin-left: 6px; justify-self: start; }
+    .orders-list.is-compact .order-meta > .badge-divergencia { grid-column: 3; grid-row: 1; margin-left: 6px; justify-self: start; }
+    .orders-list.is-compact .order-meta > .order-age { grid-column: 4; grid-row: 1; margin-left: 12px; }
+    .orders-list.is-compact .order-meta > .btn-copy { grid-column: 5; grid-row: 1; margin-left: 12px; }
 
     .orders-list.is-compact .order-meta > .order-atraso,
-    .orders-list.is-compact .order-meta > .badge-aviso,
-    .orders-list.is-compact .order-meta > .badge-divergencia,
     .orders-list.is-compact .order-meta > .order-tiny-status {
         grid-column: 1 / -1;
+        grid-row: auto;
         justify-self: start;
     }
 }
@@ -3349,12 +3272,12 @@ b,
     }
 
     /* Atrasados: os dois botões da célula Ações, um embaixo do outro, com a mesma largura mínima e a mesma altura (44px) */
-    .table-wrapper td[data-label="Ações"] .btn-copy {
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Ações"] .btn-copy {
         display: block;
         min-width: 140px;
     }
 
-    .table-wrapper td[data-label="Ações"] .btn-copy + .btn-copy {
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Ações"] .btn-copy + .btn-copy {
         margin-top: 8px;
     }
 }
@@ -3362,14 +3285,263 @@ b,
 /* Atrasados no desktop: os dois botões da célula Ações (rastreio e endereço) têm o mesmo tamanho, o do "Copiar rastreio"
    (padrão da coluna), um embaixo do outro e com a mesma largura */
 @media (min-width: 641px) {
-    .table-wrapper td[data-label="Ações"] .btn-copy {
+    /* Só na tabela de Atrasados (a que tem "Último Evento"): sem isso a regra vazava para a Tabela do Painel */
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Ações"] .btn-copy {
         display: block;
         width: 100%;
+        white-space: nowrap;
     }
 
-    .table-wrapper td[data-label="Ações"] .btn-copy + .btn-copy {
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Ações"] .btn-copy + .btn-copy {
         margin-top: 6px;
     }
+}
+
+/* Atrasados COM a coluna Status (só aparece quando os status se misturam), 27ª rodada (F2). Nenhuma rolagem lateral no desktop:
+   Local fica com 100px (não 48px e 5 linhas), Último Evento com 180px e Cliente com 96px; de 1024 a 1099px a Postagem sai;
+   de 641 a 1023px o Cliente também sai da tela (sr-only, o leitor de tela continua lendo) e o Último Evento cai para 125px. */
+@media (min-width: 1024px) {
+    .table-wrapper table:has(td[data-label="Status"]):has(td[data-label="Último Evento"]) td[data-label="Local"] {
+        min-width: 100px;
+        max-width: 100px;
+    }
+
+    .table-wrapper table:has(td[data-label="Status"]):has(td[data-label="Último Evento"]) td[data-label="Último Evento"] {
+        min-width: 180px;
+    }
+
+    .table-wrapper table:has(td[data-label="Status"]):has(td[data-label="Último Evento"]) td[data-label="Cliente"] {
+        min-width: 96px;
+    }
+}
+
+@media (min-width: 1024px) and (max-width: 1099px) {
+    .table-wrapper table:has(td[data-label="Status"]):has(td[data-label="Último Evento"]) td[data-label="Postagem"],
+    .table-wrapper table:has(td[data-label="Cliente"]):has(td[data-label="Status"]):has(td[data-label="Último Evento"]) thead th:nth-child(4),
+    .table-wrapper table:not(:has(td[data-label="Cliente"])):has(td[data-label="Status"]):has(td[data-label="Último Evento"]) thead th:nth-child(3) {
+        display: none;
+    }
+}
+
+@media (min-width: 641px) and (max-width: 1023px) {
+    /* Com Status, aqui sai o Último Evento (e não o Cliente, que o operador usa para avisar o cliente): sr-only, como no celular.
+       O Cliente fica com mínimo de 100px (76px abaixo de 768px). Se ainda faltar espaço, rola o contêiner. */
+    .table-wrapper table:has(td[data-label="Status"]):has(td[data-label="Último Evento"]) td[data-label="Cliente"] {
+        min-width: 100px;
+    }
+
+    .table-wrapper table:has(td[data-label="Status"]):has(td[data-label="Último Evento"]) td[data-label="Último Evento"],
+    .table-wrapper table:has(td[data-label="Cliente"]):has(td[data-label="Status"]):has(td[data-label="Último Evento"]) thead th:nth-child(6),
+    .table-wrapper table:not(:has(td[data-label="Cliente"])):has(td[data-label="Status"]):has(td[data-label="Último Evento"]) thead th:nth-child(5) {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        min-width: 0;
+        padding: 0;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+        border: 0;
+    }
+
+    /* O Aviso passa a aparecer na célula Status; o texto do aviso dentro do Último Evento (sr-only) sai, para não ser lido duas vezes */
+    .table-wrapper table:has(td[data-label="Status"]):has(td[data-label="Último Evento"]) .badge-aviso-status {
+        display: inline-flex;
+        margin-left: 6px;
+    }
+
+    .table-wrapper table:has(td[data-label="Status"]):has(td[data-label="Último Evento"]) .status-aviso-sr {
+        display: inline;
+    }
+
+    /* O aviso do Último Evento (texto e selo, ".order-aviso-texto" e ".badge-aviso") sai: o evento é lido uma vez, pelo sr-only
+       da célula, e o aviso só na célula Status */
+    .table-wrapper table:has(td[data-label="Status"]):has(td[data-label="Último Evento"]) td[data-label="Último Evento"] .order-aviso-texto,
+    .table-wrapper table:has(td[data-label="Status"]):has(td[data-label="Último Evento"]) td[data-label="Último Evento"] .badge-aviso {
+        display: none;
+    }
+}
+
+@media (min-width: 641px) and (max-width: 767px) {
+    .table-wrapper table:has(td[data-label="Status"]):has(td[data-label="Último Evento"]) td[data-label="Cliente"] {
+        min-width: 76px;
+    }
+}
+
+/* Cartões no celular (27ª rodada, F1): a meta é flex com quebra, como na Compacta. O selo (e o "Tiny desatualizado") ficam na
+   primeira linha, a linha de atraso e a situação no Tiny em linhas próprias, e idade e botão vão para a linha de baixo quando o
+   selo é largo. Com a grade antiga (selo | idade), um selo largo ("Sem postagem · 4 dias") passava por cima de "Último evento". */
+@media (max-width: 640px) {
+    .orders-list:not(.is-compact) .order-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 4px 8px;
+    }
+
+    .orders-list:not(.is-compact) .order-meta > .order-atraso,
+    .orders-list:not(.is-compact) .order-meta > .order-tiny-status {
+        flex-basis: 100%;
+    }
+
+    .orders-list:not(.is-compact) .order-meta > .order-age {
+        flex: 1 1 auto;
+        white-space: nowrap;
+        text-align: right;
+    }
+
+    /* "Copiar rastreio" numa linha só, no fim */
+    .orders-list:not(.is-compact) .order-meta > .btn-copy {
+        margin-left: auto;
+        white-space: nowrap;
+    }
+}
+
+/* Aviso dos Correios na célula Status do Atrasados: só até 640px, onde o "Último Evento" (que já mostra o aviso) está oculto.
+   Acima de 640px o selo e o texto para leitor de tela ficam escondidos para o aviso não aparecer nem ser lido duas vezes */
+.badge-aviso-status,
+.status-aviso-sr {
+    display: none;
+}
+
+@media (max-width: 640px) {
+    .badge-aviso-status {
+        display: inline-flex;
+        margin-left: 6px;
+    }
+
+    .status-aviso-sr {
+        display: inline;
+    }
+}
+
+/* CEP da retirada não quebra no meio do número */
+.order-retirada-cep {
+    white-space: nowrap;
+}
+
+/* "Ver cartão": o cartão destino não fica colado no topo e recebe um destaque breve (classe tirada pelo JS depois de ~1,5s).
+   O destaque é estático (anel), sem animação, então vale também para quem prefere menos movimento */
+.order-card {
+    scroll-margin-top: 16px;
+}
+
+.order-card.is-destacado {
+    box-shadow: 0 0 0 2px var(--color-primary);
+}
+
+/* Tabela do Painel entre 641 e 1023px (layout automático): Status com limite de largura, selo quebrando em duas linhas, e
+   "Último evento" e "Tiny" com um mínimo legível (antes ficavam com 61px e o Status com 204px) */
+@media (min-width: 641px) and (max-width: 1023px) {
+    /* DESIGN.md (26ª crítica): "Último evento" e "Tiny" saem da tela (sr-only, presentes para o leitor de tela); sobram
+       Pedido, Cliente, Rastreio, Status e Ações. Selo e botões não quebram; se ainda faltar espaço, rola o contêiner */
+    .orders-table .col-secundaria {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+        padding: 0;
+        border: 0;
+    }
+
+    .orders-table td[data-label="Cliente"] {
+        min-width: 140px;
+    }
+
+    .orders-table td[data-label="Status"] .badge {
+        white-space: nowrap;
+    }
+
+    .orders-table-actions {
+        white-space: nowrap;
+    }
+}
+
+/* Resumo da página Atrasados (4 cartões) entre 641 e 1023px: 2×2, nunca 3+1 */
+@media (min-width: 641px) and (max-width: 1023px) {
+    .summary:has(> .summary-card:nth-child(4):last-child) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+}
+
+/* Toast no celular: quase a largura da tela, com 12px de folga de cada lado */
+@media (max-width: 640px) {
+    #toast {
+        box-sizing: border-box;
+        width: calc(100% - 24px);
+        max-width: none;
+    }
+}
+
+/* Entregues (26ª crítica). Botão "Copiar rastreio" na fonte normal dos botões (a célula do rastreio é monoespaçada). */
+.table-wrapper td[data-label="Rastreio"] .btn-copy {
+    font-family: var(--font-sans);
+}
+
+/* Entregues a partir de 1024px: o Rastreio ganha mais largura (código + botão cabem; se faltar, o botão desce) e a Cidade quebra
+   de linha em vez de invadir "Postado em" */
+@media (min-width: 1024px) {
+    /* Postado em e Entregue em levam data e hora ("07/12/2026 14:32", ~112px + padding): 14% cada, para não sair da célula */
+    .entregues-painel thead th:nth-child(1) { width: 8%; }
+    .entregues-painel thead th:nth-child(2) { width: 14%; }
+    .entregues-painel thead th:nth-child(3) { width: 27%; }
+    .entregues-painel thead th:nth-child(4) { width: 13%; }
+    .entregues-painel thead th:nth-child(5) { width: 14%; }
+    .entregues-painel thead th:nth-child(6) { width: 14%; }
+    .entregues-painel thead th:nth-child(7) { width: 10%; }
+
+    .entregues-painel td[data-label="Cidade"] {
+        min-width: 120px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+}
+
+@media (min-width: 641px) {
+    .entregues-painel td[data-label="Rastreio"] {
+        white-space: normal;
+    }
+
+    .entregues-painel .entregues-rastreio,
+    .entregues-painel td[data-label="Rastreio"] .btn-copy {
+        white-space: nowrap;
+    }
+
+    .entregues-painel td[data-label="Rastreio"] .btn-copy {
+        margin-top: 4px;
+    }
+}
+
+/* Entregues entre 641 e 1023px: Cidade e "Postado em" saem da tela (como no celular; o leitor de tela continua lendo) e as
+   datas não quebram de linha */
+@media (min-width: 641px) and (max-width: 1023px) {
+    .entregues-painel .table-wrapper .col-secundaria {
+        display: block;
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
+
+    .entregues-painel thead th:nth-child(1) { width: 9%; }
+    .entregues-painel thead th:nth-child(2) { width: 20%; }
+    .entregues-painel thead th:nth-child(3) { width: 34%; }
+    .entregues-painel thead th:nth-child(6) { width: 20%; }
+    .entregues-painel thead th:nth-child(7) { width: 17%; }
+}
+
+@media (min-width: 641px) and (max-width: 767px) {
+    .entregues-painel thead th:nth-child(1) { width: 11%; }
+    .entregues-painel thead th:nth-child(2) { width: 17%; }
+    .entregues-painel thead th:nth-child(3) { width: 33%; }
+    .entregues-painel thead th:nth-child(6) { width: 23%; }
+    .entregues-painel thead th:nth-child(7) { width: 16%; }
 }
 
 /* Título do console de logs (antes um style="" no HTML: a CSP não aceita estilo inline) */

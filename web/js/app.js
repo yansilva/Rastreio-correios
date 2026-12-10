@@ -120,7 +120,8 @@ function botaoFecharToast() {
     var botao = document.createElement('button');
     botao.type = 'button';
     botao.textContent = 'Fechar';
-    botao.style.cssText = 'margin-left:12px;padding:2px 10px;background:transparent;color:inherit;border:1px solid currentColor;border-radius:var(--radius-sm);font:inherit;cursor:pointer;';
+    // 44px de altura (e de largura mínima): alvo de toque do WCAG, também no celular
+    botao.style.cssText = 'margin-left:12px;padding:2px 14px;min-height:44px;min-width:44px;background:transparent;color:inherit;border:1px solid currentColor;border-radius:var(--radius-sm);font:inherit;cursor:pointer;';
     botao.addEventListener('click', fecharToast);
     return botao;
 }

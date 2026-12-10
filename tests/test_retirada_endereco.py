@@ -164,6 +164,14 @@ class TestLinhaDeAtrasadosComRetirada(unittest.TestCase):
         self.assertNotIn("retirada-curta", linha)
         self.assertNotIn("btn-copy-endereco", linha)
 
+    def test_so_com_a_cidade_nao_repete_a_cidade_para_o_leitor_de_tela(self):
+        linha = self._linha(local={"cidade": "SAO PAULO", "uf": "SP"})
+        self.assertIn('<span class="retirada-curta">Retirar em Sao Paulo/SP</span>', linha)
+        celula = re.search(r'<td data-label="Status">.*?</td>', linha, re.S).group(0)
+        self.assertEqual(celula.count("Sao Paulo/SP"), 1)
+        self.assertNotIn("sr-only", celula)
+        self.assertNotIn("title=", celula)
+
     def test_endereco_com_sinal_menor_e_escapado(self):
         linha = self._linha(local={**LOCAL, "bairro": "<B>CENTRO</B>"})
         self.assertNotIn("<B>", linha)

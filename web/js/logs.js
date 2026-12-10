@@ -191,7 +191,7 @@ async function atualizarDados() {
             } else if (event.data.startsWith('❌ [ERRO] Erro na atualização')) {
                 // O servidor não manda mais nada depois do erro: fecha a conexão e libera o botão (o terminal fica com as linhas de erro)
                 fonte.close();
-                showToast('❌ A consulta falhou. O motivo está no terminal acima.', 'var(--color-danger)', null, 'erro');
+                showToast('❌ A consulta falhou. O motivo está no terminal da página.', 'var(--color-danger)', null, 'erro');
                 desativarBotaoConsulta(false);
                 if (spinner) spinner.style.display = 'none';
                 ajustarBotaoConsulta(false);
@@ -252,14 +252,17 @@ async function atualizarDados() {
             iniciarEsperaConsulta(remaining);
         } else {
             fonte.close();
-            showToast('❌ Erro na resposta do servidor.', 'var(--color-danger)', null, 'erro');
+            // O terminal deixa de ficar parado em "Conectando ao servidor...": a linha do erro explica o que houve
+            addLog(`❌ [ERRO] O servidor respondeu com erro (código ${response.status}). Tente de novo em instantes; se persistir, veja o terminal onde o painel roda.`);
+            showToast('❌ O servidor respondeu com erro. Tente de novo em instantes; se persistir, veja o terminal da página.', 'var(--color-danger)', null, 'erro');
             desativarBotaoConsulta(false);
             if (spinner) spinner.style.display = 'none';
             ajustarBotaoConsulta(false);
         }
     } catch (err) {
         console.error('Falha ao conectar com o servidor:', err);
-        showToast('❌ Servidor offline ou inacessível.', 'var(--color-danger)', null, 'erro');
+        addLog('❌ [ERRO] Não foi possível falar com o servidor. Confira se o painel está rodando e tente de novo.');
+        showToast('❌ Servidor fora do ar. Confira se o painel está rodando e tente de novo.', 'var(--color-danger)', null, 'erro');
         desativarBotaoConsulta(false);
         if (spinner) spinner.style.display = 'none';
         ajustarBotaoConsulta(false);
@@ -294,17 +297,19 @@ function atualizarIdadeDados() {
 // Regera a página a partir do cache em disco, sem consultar o Tiny nem os Correios
 async function regerarPagina() {
     const btn = document.getElementById('btnRegenerate');
+    // Durante a espera (ou a regeração) o item fica com aria-disabled (e não disabled: o foco não cai no body)
+    if (btn && btn.getAttribute('aria-disabled') === 'true') return;
     const rotulo = btn ? btn.textContent : '';
     const restaurar = () => {
         if (btn) {
-            btn.disabled = false;
+            btn.removeAttribute('aria-disabled');
             btn.textContent = rotulo;
         }
     };
 
     try {
         if (btn) {
-            btn.disabled = true;
+            btn.setAttribute('aria-disabled', 'true');
             btn.textContent = 'Regerando...';
         }
         const response = await fetch(`${getBaseUrl()}/regerar`, { method: 'POST' });
@@ -320,15 +325,42 @@ async function regerarPagina() {
             setTimeout(() => {
                 window.location.href = window.location.pathname + '?updated=true';
             }, 700);
+        } else if (response.status === 429) {
+            // Pausa entre regerações: toast âmbar e o botão espera, com o tempo que o servidor informou (como a Consulta)
+            const restante = Math.max(0, Math.ceil(Number(data.remaining) || 0));
+            showToast(restante > 0 ? `⏳ Aguarde ${tempoEspera(restante)} para recarregar os dados salvos.` : '⏳ Aguarde um instante para recarregar os dados salvos.', 'var(--color-warning)');
+            esperarRegerar(btn, rotulo, restante);
         } else {
-            showToast(`❌ ${data.erro || 'Não foi possível regerar a página.'}`, 'var(--color-danger)', null, 'erro');
+            showToast(`❌ ${data.erro || 'Não foi possível recarregar os dados salvos. Tente de novo; se continuar, clique em Consultar Tiny e Correios.'}`, 'var(--color-danger)', null, 'erro');
             restaurar();
         }
     } catch (err) {
         console.error('Falha ao regerar a página:', err);
-        showToast('❌ Servidor offline ou inacessível.', 'var(--color-danger)', null, 'erro');
+        showToast('❌ Servidor fora do ar. Confira se o painel está rodando e tente de novo.', 'var(--color-danger)', null, 'erro');
         restaurar();
     }
+}
+
+// Espera entre regerações: o botão fica desativado com "Disponível em M:SS" e volta ao rótulo ao zerar
+let esperaRegerarId = null;
+
+function esperarRegerar(btn, rotulo, segundos) {
+    if (esperaRegerarId !== null) { clearInterval(esperaRegerarId); esperaRegerarId = null; }
+    if (!btn) return;
+    let restante = segundos;
+    const mostrar = () => { btn.textContent = `Disponível em ${tempoEspera(restante)}`; };
+    const liberar = () => {
+        if (esperaRegerarId !== null) { clearInterval(esperaRegerarId); esperaRegerarId = null; }
+        btn.removeAttribute('aria-disabled');
+        btn.textContent = rotulo;
+    };
+    if (restante <= 0) { liberar(); return; }
+    btn.setAttribute('aria-disabled', 'true');
+    mostrar();
+    esperaRegerarId = setInterval(() => {
+        restante -= 1;
+        if (restante <= 0) { liberar(); } else { mostrar(); }
+    }, 1000);
 }
 
 // Monitora o horário da próxima atualização automática com contagem regressiva fluida
@@ -355,7 +387,28 @@ function atualizarElementoContador() {
     }
 }
 
+// Demonstração aberta sem o servidor (o backend marca o <body> com data-demo="1"): não há consulta nem contagem
+const TEXTO_DEMO = 'Consulta desativada na demonstração';
+
+function emDemonstracao() {
+    return !!(document.body && document.body.getAttribute('data-demo') === '1');
+}
+
+function ajustarDemonstracao() {
+    const timerEl = document.getElementById('countdown-timer') || document.getElementById('autoUpdateTimer');
+    if (timerEl) timerEl.textContent = TEXTO_DEMO;
+    const btn = document.getElementById('btnUpdate');
+    const btnText = document.getElementById('btnUpdateText');
+    if (btn) {
+        btn.setAttribute('aria-disabled', 'true');
+        btn.setAttribute('aria-label', `${ROTULO_CONSULTA}: ${TEXTO_DEMO}`);
+        btn.setAttribute('title', TEXTO_DEMO);
+    }
+    if (btnText) btnText.textContent = ROTULO_CONSULTA;
+}
+
 async function verificarProximaAtualizacao() {
+    if (emDemonstracao()) return;
     try {
         const baseUrl = getBaseUrl();
         const res = await fetch(`${baseUrl}/proxima-atualizacao`);
@@ -383,7 +436,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnUpdate = document.getElementById('btnUpdate');
     if (btnUpdate) {
         btnUpdate.addEventListener('click', atualizarDados);
-        verificarCooldownConsulta();
+        if (emDemonstracao()) {
+            ajustarDemonstracao();
+        } else {
+            verificarCooldownConsulta();
+        }
+    } else if (emDemonstracao()) {
+        ajustarDemonstracao();
     }
 
     const btnRegenerate = document.getElementById('btnRegenerate');
@@ -400,6 +459,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 4. Decremento visual fluido a cada segundo
     setInterval(() => {
+        if (emDemonstracao()) return;
         if (remainingSeconds > 0) {
             remainingSeconds--;
             atualizarElementoContador();

@@ -85,6 +85,17 @@ class TestPaginaEntregues(unittest.TestCase):
         self.assertNotIn(">0<", html)
         self.assertNotIn("Média de dias", html)
 
+    def test_estado_vazio_segue_a_semana_mostrada(self):
+        html = montar_html_entregues(_historico(), AGORA, dados_em=AGORA)
+        self.assertEqual(html.count("Nenhuma entrega nesta semana"), 1)
+        self.assertEqual(html.count("Nenhuma entrega na semana anterior"), 1)
+        # Só a semana anterior vazia: o texto vazio dela não aparece na semana atual
+        so_atual_vazia = montar_html_entregues(
+            _historico(_item("42934", "2026-11-04T10:15:00")), AGORA, dados_em=AGORA
+        )
+        self.assertEqual(so_atual_vazia.count("Nenhuma entrega nesta semana"), 1)
+        self.assertEqual(so_atual_vazia.count("Nenhuma entrega na semana anterior"), 0)
+
     def test_ordem_mais_recente_primeiro(self):
         historico = _historico(
             _item("1001", "2026-11-09T09:00:00"),

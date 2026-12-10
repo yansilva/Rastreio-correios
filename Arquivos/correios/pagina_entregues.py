@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 from html import escape
 
 from correios.cache import gravar_texto
+from correios.cards import estado_vazio_html
 from correios.historico_entregas import _inicio_semana, dias_ate_entrega, entregas_da_semana, resumo
 from correios.icons import ICON_SPRITE
 from correios.navegacao import ferramentas_html, nav_html
@@ -107,12 +108,11 @@ def _secao_html(indice: int, titulo: str, itens: list[dict]) -> str:
     quantidade = "nenhuma entrega" if not itens else ("1 entrega" if len(itens) == 1 else f"{len(itens)} entregas")
     anuncio = f"{'Esta semana' if indice == 0 else 'Semana anterior'}: {quantidade}"
     if not itens:
-        corpo = """
+        # O texto segue a semana mostrada
+        vazio = "Nenhuma entrega nesta semana" if indice == 0 else "Nenhuma entrega na semana anterior"
+        corpo = f"""
             <div class="table-wrapper">
-                <div class="empty-state">
-                    <div class="emoji"><svg class="icon icon-check-circle" aria-hidden="true" focusable="false"><use href="#i-check-circle"></use></svg></div>
-                    <h2>Nenhuma entrega nesta semana</h2>
-                </div>
+                {estado_vazio_html(vazio, "Entregas aparecem aqui quando os Correios confirmam a entrega.")}
             </div>"""
     else:
         corpo = f"""{_resumo_html(itens)}

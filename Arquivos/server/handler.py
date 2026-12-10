@@ -243,8 +243,10 @@ class RastreioRequestHandler(http.server.SimpleHTTPRequestHandler):
             # Fora da lista de permissão: 404. Tentativa explícita de traversal: 403.
             if ".." in urllib.parse.unquote(requested_url_path):
                 self._send_json_response({"sucesso": False, "erro": "Acesso negado"}, status=403)
-            else:
+            elif urllib.parse.urlsplit(requested_url_path).path.startswith("/api/"):
                 self._send_json_response({"sucesso": False, "erro": "Arquivo não encontrado"}, status=404)
+            else:
+                self._send_not_found_page()
             return
 
         # Determina mimetype
@@ -259,6 +261,23 @@ class RastreioRequestHandler(http.server.SimpleHTTPRequestHandler):
             content_type = mime
 
         self._serve_file(safe_file, content_type=content_type)
+
+    PAGINA_NAO_ENCONTRADA = (
+        '<!DOCTYPE html><html lang="pt-br"><head><meta charset="UTF-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1.0">'
+        "<title>Página não encontrada</title>"
+        '<link rel="stylesheet" href="/web/css/main.css"></head>'
+        '<body><main class="container"><div class="empty-state">'
+        "<h1>Página não encontrada</h1>"
+        '<p><a href="/">Voltar ao Painel</a></p>'
+        "</div></main></body></html>"
+    )
+
+    def _send_not_found_page(self) -> None:
+        """404 de página (não de API): HTML simples com link para o Painel, estilo só pelos CSS de web/."""
+        self._send_bytes_response(
+            self.PAGINA_NAO_ENCONTRADA.encode("utf-8"), content_type="text/html; charset=utf-8", status=404
+        )
 
     def _serve_file(self, file_path, content_type: str = "text/html; charset=utf-8") -> None:
         """Lê e envia arquivo com status 200."""

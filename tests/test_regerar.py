@@ -875,9 +875,10 @@ class TestUpdateManagerRegenerate(unittest.TestCase):
         with (
             patch.dict(sys.modules, {"consulta_correios": fake}),
             patch("importlib.reload", side_effect=lambda m: m),
-            self.assertRaises(SemDadosEmCacheError),
+            self.assertRaises(SemDadosEmCacheError) as contexto,
         ):
             UpdateManager._default_regenerator()
+        self.assertEqual(str(contexto.exception), "Não há dados salvos. Clique em Consultar Tiny e Correios primeiro.")
 
     def test_erro_inesperado_devolve_mensagem_generica_e_guarda_o_detalhe_no_terminal(self):
         def falha():
@@ -887,7 +888,11 @@ class TestUpdateManagerRegenerate(unittest.TestCase):
         fila = self.log_queue.inscrever()
         sucesso, mensagem, _ = manager.regenerate()
         self.assertFalse(sucesso)
-        self.assertEqual(mensagem, "Não foi possível regerar a página; o motivo está no terminal.")
+        self.assertEqual(mensagem, MENSAGEM_REGERAR_GENERICA)
+        self.assertEqual(
+            mensagem,
+            "Não foi possível recarregar os dados salvos. Tente de novo; se continuar, clique em Consultar Tiny e Correios.",
+        )
         self.assertNotIn("segredo", mensagem)
         mensagens_do_terminal = []
         while not fila.empty():
@@ -1062,7 +1067,7 @@ class TestRotaRegerar(unittest.TestCase):
         handler.do_POST()
         saida = handler.wfile.getvalue().decode("utf-8")
         self.assertIn("HTTP/1.0 409", saida)
-        self.assertIn("Não foi possível regerar a página; o motivo está no terminal.", saida)
+        self.assertIn("Não foi possível recarregar os dados salvos.", saida)
         self.assertNotIn("segredo", saida)
 
     def test_post_regerar_sem_host_recusado_com_403(self):

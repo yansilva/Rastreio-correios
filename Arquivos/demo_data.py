@@ -18,28 +18,57 @@ if _DIR_ARQUIVOS not in sys.path:
     sys.path.insert(0, _DIR_ARQUIVOS)
 
 import consulta_correios  # noqa: E402
+from correios import historico_entregas  # noqa: E402
 from correios.cache import gravar_texto, salvar_cache  # noqa: E402
+from correios.navegacao import ler_contagem_atrasados, ler_urgencia_atrasados  # noqa: E402
 from correios.pagina_entregues import ARQUIVO_ENTREGUES  # noqa: E402
+from frete.config import FreteConfig  # noqa: E402
+from frete.report import FreteReportGenerator  # noqa: E402
 
 # Obtém a raiz do projeto
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 ARQUIVOS_REAIS = (consulta_correios.CACHE_ARQUIVO, consulta_correios.CSV_ENTRADA, "entregas_historico.json")
 
+ARQUIVO_FRETE = FreteConfig().relatorio_html
+_CORPO = re.compile(r"<body(?=[\s>])")
+
 ETIQUETA = (0, "FC", "82", "Etiqueta emitida", "BR", "Aguardando postagem pelo remetente")
+# Etiqueta emitida há 4 dias com o Tiny dizendo "enviado": o painel mostra "Sem postagem"
+ETIQUETA_ANTIGA = (96, "FC", "82", "Etiqueta emitida", "BR", "Aguardando postagem pelo remetente")
 POSTADO = "Objeto postado"
 TRANSFERENCIA = "Objeto em transferência - por favor aguarde"
+AVISO_PRAZO = "Sua entrega ou retirada nos Correios pode levar mais tempo do que o previsto"
+
+# Agência fictícia (rua, número e CEP inventados) da retirada do pedido 41728
+AGENCIA_FICTICIA = {
+    "tipo": "Agência dos Correios",
+    "endereco": {
+        "logradouro": "RUA DAS ACACIAS", "numero": "100", "complemento": "LOJA 2", "bairro": "CENTRO",
+        "cidade": "SAO PAULO", "uf": "SP", "cep": "01000000",
+    },
+}
 
 # Cada pedido: (número, rastreio, cliente, situação no Tiny, eventos do mais novo ao mais antigo).
-# Evento: (horas atrás, código, tipo, descrição, "CIDADE/UF", detalhe). Códigos reais da API dos Correios.
+# Evento: (horas atrás, código, tipo, descrição, "CIDADE/UF", detalhe[, unidade]). Códigos reais da API dos Correios.
 PEDIDOS = [
     ("41732", "BR112233445BR", "Roberto Albuquerque", "Enviado", [  # atrasado (8 dias desde a postagem)
         (120, "RO", "01", TRANSFERENCIA, "RECIFE/PE", ""),
         (192, "PO", "01", POSTADO, "SAO PAULO/SP", ""),
     ]),
+    ("41738", "BR778899001BR", "Eduardo Prado", "Enviado", [  # atrasado no nível Alto (6 dias desde a postagem)
+        (30, "DO", "01", TRANSFERENCIA, "CAMPINAS/SP", ""),
+        (144, "PO", "01", POSTADO, "SAO PAULO/SP", ""),
+    ]),
+    ("41741", "NL556644221BR", "Patrícia Lemos", "Enviado", [  # atrasado com aviso dos Correios (4 dias)
+        (2, "FC", "08", AVISO_PRAZO, "CURITIBA/PR", ""),
+        (30, "DO", "01", TRANSFERENCIA, "CURITIBA/PR", ""),
+        (100, "PO", "01", POSTADO, "SAO PAULO/SP", ""),
+    ]),
+    ("41699", "AD100000009BR", "Gustavo Pires", "Enviado", [ETIQUETA_ANTIGA]),  # sem postagem
     ("41728", "AD556677889BR", "Juliana Mendes", "Enviado", [  # aguardando retirada
         (20, "LDI", "01", "Objeto aguardando retirada no endereço indicado", "SAO PAULO/SP",
-         "AC República — prazo de permanência: 7 dias corridos"),
+         "Prazo de permanência: 7 dias corridos", AGENCIA_FICTICIA),
         (55, "PO", "01", POSTADO, "SAO PAULO/SP", ""),
     ]),
     ("41733", "AD112233445BR", "Marina Costa", "Enviado", [  # saiu para entrega
@@ -83,21 +112,61 @@ PEDIDOS = [
 
 def _evento_api(agora: datetime, evento: tuple) -> dict:
     """Evento da demonstração no formato da API dos Correios. Horas negativas = hoje, logo depois da meia-noite."""
-    horas, codigo, tipo, descricao, local, detalhe = evento
+    horas, codigo, tipo, descricao, local, detalhe, *resto = evento
+    unidade_extra = resto[0] if resto else {}
     if horas < 0:
         # Entrega de hoje: 1 h atrás, sem passar da meia-noite (o painel só mostra entregues do dia)
         quando = max(agora - timedelta(hours=1), agora.replace(hour=0, minute=1, second=0))
     else:
         quando = agora - timedelta(hours=horas)
     cidade, _, uf = local.partition("/")
+    unidade = {**unidade_extra, "endereco": {"cidade": cidade, "uf": uf, **unidade_extra.get("endereco", {})}}
     return {
         "codigo": codigo,
         "tipo": tipo,
         "dtHrCriado": quando.replace(microsecond=0).isoformat(),
         "descricao": descricao,
         "detalhe": detalhe,
-        "unidade": {"endereco": {"cidade": cidade, "uf": uf}},
+        "unidade": unidade,
     }
+
+
+def _gravar_entregas_da_semana_anterior(pasta: str, agora: datetime) -> None:
+    """Histórico de entregas com pedidos da semana anterior (a aba Entregues mostra duas semanas)."""
+    segunda_anterior = (agora - timedelta(days=agora.weekday() + 7)).replace(hour=0, minute=0, second=0, microsecond=0)
+    entregas = {}
+    for pedido, rastreio, cliente, cidade, dia, hora, dias_viagem in (
+        ("41622", "BR000000622BR", "Helena Duarte", "SAO PAULO/SP", 1, 10, 2),
+        ("41617", "BR000000617BR", "Otávio Ramos", "BELO HORIZONTE/MG", 2, 15, 4),
+        ("41609", "BR000000609BR", "Larissa Teixeira", "SALVADOR/BA", 3, 9, 6),
+    ):
+        entregue = segunda_anterior + timedelta(days=dia, hours=hora)
+        entregas[rastreio] = {
+            "pedido": pedido, "cliente": cliente, "rastreio": rastreio, "cidade": cidade,
+            "postado_em": (entregue - timedelta(days=dias_viagem)).isoformat(timespec="seconds"),
+            "entregue_em": entregue.isoformat(timespec="seconds"),
+            "registrado_em": entregue.isoformat(timespec="seconds"),
+        }
+    historico_entregas.salvar(
+        os.path.join(pasta, historico_entregas.ARQUIVO), {"versao": 1, "acompanhados": {}, "entregas": entregas}
+    )
+
+
+def _pedidos_de_frete_ficticios() -> list[dict]:
+    """Pedidos em aberto fictícios para a página de Frete; o primeiro tem prazo acima de 3 dias úteis."""
+
+    def servico(preco: float, prazo: int) -> dict:
+        return {"disponivel": True, "preco": preco, "preco_fmt": f"R$ {preco:.2f}".replace(".", ","),
+                "prazo": prazo, "msg_prazo": None, "erro": None}
+
+    return [
+        {"numero": "41774", "situacao": "Aberto", "nome_cliente": "Rafael Moura", "valor": 289.9,
+         "cep_destino": "69900000", "destino_label": "Rio Branco/AC",
+         "servicos": {"03220": servico(78.4, 5), "03158": servico(112.9, 4), "03140": {"disponivel": False}}},
+        {"numero": "41776", "situacao": "Aberto", "nome_cliente": "Sandra Pacheco", "valor": 159.0,
+         "cep_destino": "30140071", "destino_label": "Belo Horizonte/MG",
+         "servicos": {"03220": servico(32.5, 2), "03158": servico(48.7, 1), "03140": servico(61.2, 1)}},
+    ]
 
 
 def _gravar_dados_ficticios(pasta: str, agora: datetime) -> None:
@@ -112,6 +181,7 @@ def _gravar_dados_ficticios(pasta: str, agora: datetime) -> None:
         for _, rastreio, _, _, eventos in PEDIDOS
     }
     salvar_cache(os.path.join(pasta, consulta_correios.CACHE_ARQUIVO), objetos, agora)
+    _gravar_entregas_da_semana_anterior(pasta, agora)
 
 
 def _rotular_como_demonstracao(destino: Path) -> None:
@@ -127,6 +197,10 @@ def _rotular_como_demonstracao(destino: Path) -> None:
     for nome, (padrao, troca) in rotulos.items():
         caminho = destino / nome
         gravar_texto(str(caminho), padrao.sub(troca, caminho.read_text(encoding="utf-8"), count=1))
+    # data-demo="1" em todas as páginas: o frontend desativa o botão Consultar quando a demo abre sem servidor
+    for nome in (*rotulos, ARQUIVO_FRETE):
+        caminho = destino / nome
+        gravar_texto(str(caminho), _CORPO.sub('<body data-demo="1"', caminho.read_text(encoding="utf-8"), count=1))
 
 
 def gerar_dados_demonstracao(pasta_destino: Path | str | None = None) -> dict[str, str]:
@@ -150,17 +224,22 @@ def gerar_dados_demonstracao(pasta_destino: Path | str | None = None) -> dict[st
         _gravar_dados_ficticios(pasta_dados, datetime.now())
         if consulta_correios.processar(usar_cache=True, pasta_dados=pasta_dados, pasta_saida=str(destino)) is False:
             raise RuntimeError("Não foi possível gerar as páginas da demonstração.")
+        # Frete fictício (sem consultar a API): a página e o alert_frete.js de verdade, com um pedido de prazo longo
+        FreteReportGenerator(config=FreteConfig(cep_origem="01000000")).gerar_html(
+            _pedidos_de_frete_ficticios(),
+            atrasados=ler_contagem_atrasados(pasta_dados),
+            urgencia=ler_urgencia_atrasados(pasta_dados),
+            pasta_saida=str(destino),
+        )
 
     _rotular_como_demonstracao(destino)
-
-    # As páginas carregam alert_frete.js; a demonstração não consulta frete, então ele só avisa no console
-    p_alert = destino / "alert_frete.js"
-    gravar_texto(str(p_alert), "// Alerta de Frete — Script auxiliar carregado nos relatórios\nconsole.log('alert_frete.js: pronto');\n")
 
     return {
         "relatorio": str(destino / consulta_correios.RELATORIO_HTML),
         "atrasados": str(destino / consulta_correios.RELATORIO_ATRASADOS),
-        "alert": str(p_alert),
+        "entregues": str(destino / ARQUIVO_ENTREGUES),
+        "frete": str(destino / ARQUIVO_FRETE),
+        "alert": str(destino / "alert_frete.js"),
     }
 
 

@@ -12,7 +12,10 @@ from .config import ServerConfig
 from .logger import ServerLogQueue, logger
 
 INTERVALO_REGERAR_SEGUNDOS = 5
-MENSAGEM_REGERAR_GENERICA = "Não foi possível regerar a página; o motivo está no terminal."
+MENSAGEM_REGERAR_GENERICA = (
+    "Não foi possível recarregar os dados salvos. Tente de novo; se continuar, clique em Consultar Tiny e Correios."
+)
+MENSAGEM_SEM_DADOS_EM_CACHE = "Não há dados salvos. Clique em Consultar Tiny e Correios primeiro."
 
 
 class SemDadosEmCacheError(RuntimeError):
@@ -197,7 +200,7 @@ class UpdateManager:
 
         importlib.reload(consulta_correios)
         if consulta_correios.processar(usar_cache=True) is False:
-            raise SemDadosEmCacheError("não há dados em cache; clique em Consultar Tiny e Correios primeiro")
+            raise SemDadosEmCacheError(MENSAGEM_SEM_DADOS_EM_CACHE)
 
     @staticmethod
     def _default_runner() -> None:

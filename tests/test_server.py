@@ -614,6 +614,36 @@ class TestRastreioRequestHandler(unittest.TestCase):
         out = handler.wfile.getvalue().decode("utf-8")
         self.assertIn("HTTP/1.0 404", out)
 
+    def test_404_de_pagina_e_html_com_link_para_o_painel_e_cabecalhos_de_seguranca(self):
+        handler = DummyHandler(b"", "GET", "/pagina_que_nao_existe.html")
+        handler.do_GET()
+        out = handler.wfile.getvalue().decode("utf-8")
+        cabecalhos, corpo = out.split("\r\n\r\n", 1)
+        self.assertIn("HTTP/1.0 404", cabecalhos)
+        self.assertIn("text/html; charset=utf-8", cabecalhos)
+        self.assertIn("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self';", cabecalhos)
+        self.assertIn("X-Frame-Options: DENY", cabecalhos)
+        self.assertIn("<h1>Página não encontrada</h1>", corpo)
+        self.assertIn('<a href="/">Voltar ao Painel</a>', corpo)
+        self.assertIn('<link rel="stylesheet" href="/web/css/main.css">', corpo)
+        # Sem nada inline: o mesmo critério das páginas geradas
+        self.assertNotRegex(corpo, r"<style|<script|\sstyle\s*=|\son[a-z]+\s*=|javascript:")
+
+    def test_404_de_rota_de_api_continua_json(self):
+        handler = DummyHandler(b"", "GET", "/api/nao_existe.json")
+        handler.do_GET()
+        out = handler.wfile.getvalue().decode("utf-8")
+        self.assertIn("HTTP/1.0 404", out)
+        self.assertIn("application/json", out)
+        self.assertIn('"sucesso": false', out)
+
+    def test_404_do_traversal_continua_403_em_json(self):
+        handler = DummyHandler(b"", "GET", "/../../.env")
+        handler.do_GET()
+        out = handler.wfile.getvalue().decode("utf-8")
+        self.assertIn("HTTP/1.0 403", out)
+        self.assertIn("application/json", out)
+
     def test_get_pagina_principal_raiz(self):
         handler = DummyHandler(b"", "GET", "/")
         handler.do_GET()

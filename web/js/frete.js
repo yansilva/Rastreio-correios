@@ -114,7 +114,8 @@ function limparFiltro() {
     document.getElementById('valMin').value = '';
     document.getElementById('valMax').value = '';
     aplicarFiltros();
-    document.getElementById('valMin').focus();
+    // O foco volta ao campo de busca (o primeiro da barra de filtros)
+    document.getElementById('busca').focus();
 }
 
 // Link "Menor frete do lote": depois da rolagem do navegador, o foco vai para o cartão de destino

@@ -138,6 +138,7 @@ class FreteReportGenerator:
         pedidos_com_frete: list[dict[str, Any]],
         atrasados: int | None = None,
         urgencia: str = "",
+        pasta_saida: str | None = None,
     ) -> str:
         """Gera e salva a página HTML premium com opções de frete.
 
@@ -145,6 +146,7 @@ class FreteReportGenerator:
             pedidos_com_frete: Lista de dicts com dados do pedido e servicos (formato legado).
             atrasados: Contagem de atrasados que o painel mostra, para a aba Atrasados (None: sem número).
             urgencia: Nível do atrasado mais grave (baixa, media, alta) para a bolha da aba; '' sem atributo.
+            pasta_saida: Pasta onde gravar a página e o alert_frete.js (padrão: raiz do projeto).
 
         Returns:
             Caminho absoluto do arquivo HTML gerado.
@@ -275,8 +277,8 @@ class FreteReportGenerator:
             cards_html = f"""
         <div class="empty-state">
             <div class="empty-icon">{icone("inbox")}</div>
-            <h2>Nenhum pedido em aberto</h2>
-            <p>Todos os pedidos do período já foram enviados ou não possuem CEP de destino.</p>
+            <h2 class="empty-titulo">Nenhum pedido em aberto</h2>
+            <p class="empty-texto">Todos os pedidos do período já foram enviados ou não possuem CEP de destino.</p>
         </div>"""
 
         # Menor frete do lote: link para o pedido de origem (no empate, o primeiro é o destino e os demais são citados)
@@ -366,7 +368,7 @@ class FreteReportGenerator:
 </html>"""
 
         # Salva o HTML
-        pasta_projeto = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        pasta_projeto = pasta_saida or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         caminho_html = os.path.join(pasta_projeto, config.relatorio_html)
 
         gravar_texto(caminho_html, html_page)
@@ -403,8 +405,14 @@ _ALERT_JS_TEMPLATE = r"""(function() {
     try { jaAvisado = !!localStorage.getItem(cacheKey); } catch (e) { jaAvisado = false; }
     if (jaAvisado) { return; }
 
-    const mensagem = "Os pedidos " + pedidosComPrazo.join(", ") +
-        " possuem prazos de entrega superiores a 3 dias úteis.";
+    const mensagem = pedidosComPrazo.length === 1
+        ? "O pedido " + pedidosComPrazo[0] + " tem prazo de entrega acima de 3 dias úteis."
+        : "Os pedidos " + pedidosComPrazo.join(", ") + " têm prazo de entrega acima de 3 dias úteis.";
+
+    // O aviso só conta como visto quando o operador o fecha (Fechar, Esc ou Ver opções), não quando aparece
+    function marcarComoVisto() {
+        try { localStorage.setItem(cacheKey, "true"); } catch (e) { /* sem persistencia */ }
+    }
 
     // 1. Modal visual (tema atual da pagina, com prefers-color-scheme como reserva)
     let temaEscuro = false;
@@ -458,12 +466,16 @@ _ALERT_JS_TEMPLATE = r"""(function() {
     btnIr.textContent = 'Ver opções de frete';
 
     function fechar() {
+        marcarComoVisto();
         document.removeEventListener('keydown', aoTeclar, true);
         if (overlay.parentNode) { overlay.parentNode.removeChild(overlay); }
-        if (elementoAnterior && typeof elementoAnterior.focus === 'function' &&
-            document.contains(elementoAnterior)) {
-            elementoAnterior.focus();
+        // Devolve o foco a quem o tinha; sem ninguém (foco no body), vai para o h1 da página
+        let alvo = elementoAnterior;
+        if (!alvo || alvo === document.body || typeof alvo.focus !== 'function' || !document.contains(alvo)) {
+            alvo = document.querySelector('h1');
+            if (alvo && !alvo.hasAttribute('tabindex')) { alvo.setAttribute('tabindex', '-1'); }
         }
+        if (alvo) { alvo.focus(); }
     }
 
     function aoTeclar(ev) {
@@ -485,6 +497,7 @@ _ALERT_JS_TEMPLATE = r"""(function() {
 
     btnFechar.addEventListener('click', fechar);
     btnIr.addEventListener('click', function() {
+        marcarComoVisto();
         window.location.href = 'opcoes_frete.html';
     });
 
@@ -520,8 +533,5 @@ _ALERT_JS_TEMPLATE = r"""(function() {
             }
         } catch (e) { /* notificacao indisponivel */ }
     }
-
-    // Registrar que ja avisamos sobre esse grupo de pedidos
-    try { localStorage.setItem(cacheKey, "true"); } catch (e) { /* sem persistencia */ }
 })();
 """

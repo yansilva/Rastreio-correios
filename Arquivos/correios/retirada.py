@@ -126,6 +126,9 @@ def retirada_curta_html(local: dict[str, str] | None) -> str:
     if not curta:
         return ""
     inteiro = endereco_inteiro(local)
+    if inteiro == curta:
+        # Sem endereço além do que já está no texto curto (só a cidade): title e .sr-only repetiriam a cidade
+        return f'<span class="retirada-curta">Retirar em {escape(curta)}</span>'
     return (
         f'<span class="retirada-curta" title="{escape(inteiro, quote=True)}">Retirar em {escape(curta)}'
         f'<span class="sr-only">: {escape(inteiro)}</span></span>'

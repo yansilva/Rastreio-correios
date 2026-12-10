@@ -261,6 +261,9 @@ h1 .icon { width: 0.95em; height: 0.95em; margin-right: 4px; }
 .num-neutral { color: var(--color-text-main); }
 .summary-link { color: inherit; text-decoration: underline; text-decoration-color: var(--color-border-strong); text-underline-offset: 3px; }
 .summary-link:hover { color: var(--color-link); }
+/* Sem pedido de destino (busca vazia): o link sem href não é um link, então perde o sublinhado e o hover de link */
+.summary-link:not([href]) { text-decoration: none; }
+.summary-link:not([href]):hover { color: inherit; }
 .summary-link:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; border-radius: var(--radius-sm); }
 
 /* Pedido Cards */
@@ -389,20 +392,6 @@ h1 .icon { width: 0.95em; height: 0.95em; margin-right: 4px; }
     line-height: 1.4;
 }
 
-.empty-state {
-    text-align: center;
-    padding: 60px 20px;
-    color: var(--color-text-muted);
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-}
-.empty-state .empty-icon { font-size: 1.75rem; margin-bottom: 10px; line-height: 1; }
-.empty-state h2 { margin: 0 0 6px; font-size: 1.25rem; color: var(--color-text-main); }
-.empty-state p { margin: 0 0 16px; }
-.empty-state.filtro-vazio { padding: 32px 20px; }
-.empty-state.filtro-vazio p { margin: 0 0 16px; font-size: 1rem; color: var(--color-text-main); }
-.empty-state .empty-icon .icon { width: 1em; height: 1em; color: var(--color-text-subtle); }
 
 
 @media (prefers-reduced-motion: reduce) {
@@ -509,4 +498,9 @@ strong, b { font-weight: 600; }
     .rotulo-longo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     .rotulo-curto { display: inline; }
     #sumMenorPedido { display: none; }
+}
+
+/* Link "Menor frete do lote" no celular: area de toque de 44px (bloco no fim do arquivo: o primeiro bloco de 640px e o do titulo) */
+@media (max-width: 640px) {
+    .summary-link[href] { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
 }

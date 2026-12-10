@@ -87,6 +87,49 @@ class TestDemonstracaoGeraOsCasos(unittest.TestCase):
     def test_gera_o_alert_frete_para_a_pagina_carregar(self):
         self.assertTrue(Path(self.caminhos["alert"]).is_file())
 
+    def test_atrasado_no_nivel_alto_e_atrasado_com_aviso(self):
+        self.assertIn("atrasado", re.search(r'data-status="([^"]*)"', self.cartoes["41738"]).group(1).split())
+        linhas = re.findall(r"<tr[^>]*>.*?</tr>", self.atrasados, re.S)
+        linha_alto = next(linha for linha in linhas if "41738" in linha)
+        self.assertIn("6 dias · Alto", linha_alto)
+        linha_aviso = next(linha for linha in linhas if "41741" in linha)
+        self.assertIn('data-aviso="1"', linha_aviso)
+        self.assertIn("atrasado", re.search(r'data-status="([^"]*)"', self.cartoes["41741"]).group(1).split())
+        self.assertIn("com_aviso", re.search(r'data-status="([^"]*)"', self.cartoes["41741"]).group(1).split())
+        # O nível mais grave da demo (8 dias) vai na bolha da aba e no chip
+        self.assertIn('data-urgencia="alta"', self.html)
+
+    def test_tem_pedido_sem_postagem(self):
+        self.assertIn("Sem postagem", self.cartoes["41699"])
+
+    def test_retirada_tem_o_endereco_completo_com_cep(self):
+        cartao = self.cartoes["41728"]
+        self.assertIn('<span class="order-retirada-nome">Agência dos Correios</span>', cartao)
+        self.assertIn("Rua das Acacias, 100, Loja 2", cartao)
+        self.assertIn('<span class="order-retirada-cep">CEP <code>01000-000</code></span>', cartao)
+        self.assertIn("btn-copy-endereco", cartao)
+
+    def test_entregues_tem_a_semana_anterior(self):
+        entregues = Path(self.caminhos["entregues"]).read_text(encoding="utf-8")
+        self.assertIn("Helena Duarte", entregues)
+        self.assertNotIn("Nenhuma entrega na semana anterior", entregues)
+
+    def test_pagina_de_frete_e_alert_de_verdade_com_prazo_longo(self):
+        frete = Path(self.caminhos["frete"]).read_text(encoding="utf-8")
+        self.assertIn("Pedido #41774", frete)
+        self.assertIn('<script src="alert_frete.js?v=', frete)
+        alerta = Path(self.caminhos["alert"]).read_text(encoding="utf-8")
+        self.assertIn('const pedidosComPrazo = ["41774"];', alerta)
+        self.assertIn("marcarComoVisto", alerta)
+        self.assertIn('data-urgencia="alta"', frete)
+
+    def test_todas_as_paginas_levam_data_demo_no_body(self):
+        for chave in ("relatorio", "atrasados", "entregues", "frete"):
+            with self.subTest(pagina=chave):
+                html = Path(self.caminhos[chave]).read_text(encoding="utf-8")
+                self.assertEqual(html.count('<body data-demo="1">'), 1)
+                self.assertEqual(len(re.findall(r"<body[\s>]", html)), 1)
+
     def test_nao_deixa_arquivo_temporario_na_saida(self):
         self.assertEqual([n for n in os.listdir(self._pasta.name) if n.endswith(".tmp")], [])
 
@@ -97,6 +140,19 @@ class TestDemonstracaoNaoTocaNosDadosReais(unittest.TestCase):
         with tempfile.TemporaryDirectory() as pasta:
             _gerar(pasta)
         self.assertEqual({nome: _estado(nome) for nome in ARQUIVOS_REAIS}, antes)
+
+    def test_paginas_e_alert_reais_da_raiz_ficam_intactos(self):
+        reais = ("opcoes_frete.html", "alert_frete.js", "relatorio_rastreio.html", "pedidos_atrasados.html",
+                 "entregues_semana.html")
+
+        def estado(nome):
+            caminho = Path(_raiz, nome)
+            return (caminho.stat().st_mtime_ns, caminho.stat().st_size) if caminho.exists() else None
+
+        antes = {nome: estado(nome) for nome in reais}
+        with tempfile.TemporaryDirectory() as pasta:
+            _gerar(pasta)
+        self.assertEqual({nome: estado(nome) for nome in reais}, antes)
 
     def test_nao_grava_nenhum_dado_na_pasta_de_saida_alem_das_paginas(self):
         with tempfile.TemporaryDirectory() as pasta:

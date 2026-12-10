@@ -29,6 +29,7 @@ from correios.cards import (
     dias_desde,
     divergencia_tiny,
     esta_encerrado,
+    estado_vazio_html,
     faixa_acao,
     linha_atraso,
     montar_card_pedido,
@@ -60,11 +61,10 @@ CACHE_ARQUIVO = "rastreios_cache.json"
 RELATORIO_HTML = "relatorio_rastreio.html"
 
 # Lista sem nenhum pedido (CSV só com o cabeçalho): o #noResults do dashboard.js só aparece com filtro
-LISTA_VAZIA_HTML = """<div class="empty-state">
-                <div class="emoji"><svg class="icon icon-check-circle" aria-hidden="true" focusable="false"><use href="#i-check-circle"></use></svg></div>
-                <h2>Nenhum pedido em acompanhamento</h2>
-                <p>Os pedidos enviados do Tiny já foram entregues ou ainda não têm rastreio.</p>
-            </div>"""
+LISTA_VAZIA_HTML = estado_vazio_html(
+    "Nenhum pedido em acompanhamento",
+    "Os pedidos enviados do Tiny já foram entregues ou ainda não têm rastreio.",
+)
 RELATORIO_ATRASADOS = "pedidos_atrasados.html"
 
 
@@ -234,9 +234,17 @@ def _linha_de_atrasado(item: dict, tem_cliente: bool, tem_status: bool) -> str:
     # Retirada: forma curta do endereço depois do selo e botão de copiar o endereço na coluna Ações
     em_retirada = item["status"] == "aguardando_retirada"
     local_retirada = item.get("retirada_local") if em_retirada else None
+    # O Aviso também vai na célula Status (a célula Último Evento some no celular): selo curto e texto para o leitor de tela
+    aviso_status = ""
+    if item.get("aviso"):
+        aviso_txt = escape(str(item["aviso"]), quote=True)
+        aviso_status = (
+            f'<span class="badge badge-purple badge-aviso badge-aviso-status" title="Aviso dos Correios: {aviso_txt}">'
+            f'Aviso</span><span class="sr-only status-aviso-sr"> Aviso dos Correios: {aviso_txt}</span>'
+        )
     td_status = (
         f'<td data-label="Status"><span class="badge {classe_selo}">{escape(status_label)}</span>'
-        f"{retirada_curta_html(local_retirada)}</td>"
+        f"{retirada_curta_html(local_retirada)}{aviso_status}</td>"
         if tem_status
         else ""
     )
@@ -313,14 +321,16 @@ def montar_pagina_atrasados(atrasados_data: list[dict], momento_dados: datetime)
             </table>
         </div>"""
     else:
-        tabela_conteudo = """
+        vazio = estado_vazio_html(
+            "Nada atrasado",
+            "Nenhum pedido está há mais de 3 dias em trânsito.",
+            ok=True,
+            acao_href=RELATORIO_HTML,
+            acao_rotulo="Ver o painel",
+        )
+        tabela_conteudo = f"""
         <div class="table-wrapper">
-            <div class="empty-state">
-                <div class="emoji"><svg class="icon icon-check-circle" aria-hidden="true" focusable="false"><use href="#i-check-circle"></use></svg></div>
-                <h2>Nada atrasado</h2>
-                <p>Todos os pedidos estão dentro do prazo de 3 dias.</p>
-                <a href="relatorio_rastreio.html" class="btn-link">Ver o painel</a>
-            </div>
+            {vazio}
         </div>"""
 
     # Sem atrasos não há o que somar: só a mensagem calma, sem quatro zeros

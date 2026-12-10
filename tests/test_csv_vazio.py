@@ -46,7 +46,9 @@ class TestCsvSoComCabecalho(unittest.TestCase):
         # Lista vazia tem frase própria (o #noResults do JS só aparece com filtro) e não é um cartão
         self.assertIn("Nenhum pedido em acompanhamento", html_painel)
         self.assertIn("Os pedidos enviados do Tiny já foram entregues ou ainda não têm rastreio.", html_painel)
-        self.assertRegex(html_painel, r'(?s)<main class="orders-list".*?class="empty-state".*?i-check-circle')
+        self.assertRegex(html_painel, r'(?s)<main class="orders-list".*?class="empty-state">.*?i-inbox')
+        self.assertNotIn("emoji", html_painel)
+        self.assertNotIn("empty-acoes", html_painel)
         self.assertNotIn("ATRASADOS VELHO", html_atrasados)
         self.assertIn("Nada atrasado", html_atrasados)
         self.assertIn('"atrasados": 0', contagem)

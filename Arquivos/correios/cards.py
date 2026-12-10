@@ -246,6 +246,29 @@ def texto_idade(dt_iso: str, agora: datetime | None = None) -> str:
     return f"Último evento há {dias} dias"
 
 
+def estado_vazio_html(
+    titulo: str, texto: str, *, icone_nome: str = "inbox", ok: bool = False, acao_href: str = "", acao_rotulo: str = ""
+) -> str:
+    """Estado vazio padrão das páginas (DESIGN.md, 26ª crítica). `ok` marca notícia boa (ícone de check, tom de sucesso).
+
+    A ação só entra quando há destino e rótulo. O role="status" é só do vazio de busca/filtro, que vem do JS.
+    """
+    classe = "empty-state empty-state-ok" if ok else "empty-state"
+    acoes = (
+        f'<div class="empty-acoes"><a class="btn-limpar" href="{escape(acao_href, quote=True)}">'
+        f"{escape(acao_rotulo)}</a></div>"
+        if acao_href and acao_rotulo
+        else ""
+    )
+    return (
+        f'<div class="{classe}">'
+        f'<span class="empty-icon">{icone("check-circle" if ok else icone_nome)}</span>'
+        f'<h2 class="empty-titulo">{escape(titulo)}</h2>'
+        f'<p class="empty-texto">{escape(texto)}</p>'
+        f"{acoes}</div>"
+    )
+
+
 def zero(numero: int) -> str:
     """Classe CSS que apaga a ênfase de um contador zerado (zero não pede atenção)."""
     return " is-zero" if numero == 0 else ""

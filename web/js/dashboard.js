@@ -28,40 +28,57 @@ function updateClearButton() {
     }
 }
 
-// Mensagens do estado vazio: filtro sem pedidos pode ser boa notícia; busca sem resultado oferece a saída
+// Título do estado vazio que é boa notícia (a única variante verde): nenhum pedido com aviso dos Correios.
+// Os demais filtros vazios usam "Nenhum pedido neste filtro" (ver preencherVazio)
 var MENSAGENS_VAZIO = {
-    'atrasado': 'Nenhum pedido atrasado. Tudo dentro do prazo.',
-    'aguardando_retirada': 'Nenhum objeto aguardando retirada.',
     'com_aviso': 'Nenhum pedido em aberto com aviso dos Correios.',
-    'saiu_para_entrega': 'Nenhum pedido saiu para entrega.',
 };
 
+// Estado vazio padrão (.empty-state, DESIGN.md): ícone, título e a ação "Limpar busca" ou "Limpar filtros". Busca sem resultado nunca é
+// verde (não achar não é bom nem ruim); só "nenhum pedido com aviso" é boa notícia. Tudo por textContent/createElement.
 function preencherVazio(caixa, termo) {
-    var texto;
+    var boaNoticia = !termo && activeStatusFilter === 'com_aviso';
+    var titulo;
     if (termo) {
-        var filtro = activeStatusFilter ? ' em ' + (STATUS_LABELS[activeStatusFilter] || activeStatusFilter) : '';
-        texto = 'Nenhum pedido encontrado para “' + termo + '”' + filtro + '.';
+        // Mostra o que o operador digitou (com a caixa original), não a versão minúscula usada na comparação
+        titulo = 'Nenhum pedido encontrado para “' + (currentSearchTerm.trim() || termo) + '”';
+    } else if (boaNoticia) {
+        titulo = MENSAGENS_VAZIO.com_aviso;
     } else {
-        texto = MENSAGENS_VAZIO[activeStatusFilter] || 'Nenhum pedido em ' + (STATUS_LABELS[activeStatusFilter] || 'este filtro') + '.';
+        titulo = 'Nenhum pedido neste filtro';
     }
-    var icone = termo ? 'i-search' : 'i-check-circle';
+    var icone = termo ? 'i-search' : (boaNoticia ? 'i-check-circle' : 'i-search');
     while (caixa.firstChild) caixa.removeChild(caixa.firstChild);
+    caixa.classList.add('empty-state', 'filtro-vazio');
+    caixa.classList.toggle('empty-state-ok', boaNoticia);
 
-    var emoji = document.createElement('div');
-    emoji.className = 'emoji';
-    emoji.innerHTML = '<svg class="icon" aria-hidden="true" focusable="false"><use href="#' + icone + '"></use></svg>';
-    var p = document.createElement('p');
-    p.textContent = texto;
-    caixa.appendChild(emoji);
-    caixa.appendChild(p);
+    var icoNo = document.createElement('span');
+    icoNo.className = 'empty-icon';
+    var NS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'icon');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    var uso = document.createElementNS(NS, 'use');
+    uso.setAttribute('href', '#' + icone);
+    svg.appendChild(uso);
+    icoNo.appendChild(svg);
+    var h = document.createElement('h2');
+    h.className = 'empty-titulo';
+    h.textContent = titulo;
+    caixa.appendChild(icoNo);
+    caixa.appendChild(h);
 
     if (termo || activeStatusFilter) {
+        var acoes = document.createElement('div');
+        acoes.className = 'empty-acoes';
         var botao = document.createElement('button');
         botao.type = 'button';
-        botao.className = 'btn-link';
-        botao.textContent = termo ? 'Limpar busca' : 'Mostrar todos os pedidos';
+        botao.className = 'btn-limpar';
+        botao.textContent = termo ? 'Limpar busca' : 'Limpar filtros';
         botao.addEventListener('click', termo ? limparBusca : clearAllFilters);
-        caixa.appendChild(botao);
+        acoes.appendChild(botao);
+        caixa.appendChild(acoes);
     }
 }
 
@@ -169,10 +186,14 @@ function sincronizarSelosAviso(mostrar) {
 function retiradaDoCartao(card) {
     var bloco = card.querySelector('.order-retirada');
     if (!bloco) return null;
-    var partes = [textoDe(bloco.querySelector('.order-retirada-bairro')), textoDe(bloco.querySelector('.order-retirada-cidade'))].filter(Boolean);
+    var bairro = textoDe(bloco.querySelector('.order-retirada-bairro'));
+    var cidade = textoDe(bloco.querySelector('.order-retirada-cidade'));
+    var partes = [bairro, cidade].filter(Boolean);
     var botao = bloco.querySelector('.btn-copy-endereco');
     var completo = botao ? botao.getAttribute('data-copy') || '' : '';
     if (!partes.length && !completo) return null;
+    // Só cidade e UF: a forma curta já diz tudo. Sem title nem .sr-only, para o leitor de tela não ouvir a cidade duas vezes
+    if (!bairro) completo = '';
     return { curta: 'Retirar em ' + partes.join(', '), completo: completo };
 }
 
@@ -247,9 +268,16 @@ function verCartao(card) {
         definirGrupoPostagem(true);
         atualizarGrupoPostagem();
     }
-    card.scrollIntoView({ block: 'start' });
-    card.setAttribute('tabindex', '-1');
-    card.focus();
+    // Rolagem suave só para quem não pediu menos movimento
+    var menosMovimento = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    card.scrollIntoView({ block: 'start', behavior: menosMovimento ? 'auto' : 'smooth' });
+    // O foco vai para o título do cartão (e não para o cartão inteiro), que é o que o leitor de tela anuncia
+    var titulo = card.querySelector('.order-title') || card;
+    titulo.setAttribute('tabindex', '-1');
+    titulo.focus({ preventScroll: true });
+    // Destaque de 1,6 s: anel (classe is-destacado) que some com a transição padrão; com movimento reduzido, some sem transição
+    card.classList.add('is-destacado');
+    setTimeout(function() { card.classList.remove('is-destacado'); }, 1600);
 }
 
 function celula(texto, rotulo) {
@@ -279,6 +307,8 @@ function atualizarTabela() {
     COLUNAS_TABELA.forEach(function(coluna) {
         var th = document.createElement('th');
         th.scope = 'col';
+        // "Último evento" e "Tiny" saem da tela entre 641 e 1023px (CSS), mas continuam para o leitor de tela
+        if (coluna.chave === 'idade' || coluna.chave === 'tiny') th.className = 'col-secundaria';
         var ativa = ordemTabela.chave === coluna.chave;
         th.setAttribute('aria-sort', ativa ? (ordemTabela.dir === 1 ? 'ascending' : 'descending') : 'none');
         var botao = document.createElement('button');
@@ -305,9 +335,13 @@ function atualizarTabela() {
     if (!linhas.length) {
         var tdVazio = corpo.insertRow().insertCell();
         tdVazio.colSpan = COLUNAS_TABELA.length + 1;
-        tdVazio.className = 'empty-state';
-        tdVazio.setAttribute('role', 'status');
-        preencherVazio(tdVazio, currentSearchTerm.toLowerCase().trim());
+        // O td não é a caixa: a caixa (.empty-state, role="status") fica dentro dele
+        tdVazio.className = 'empty-cell';
+        var caixaVazia = document.createElement('div');
+        caixaVazia.className = 'empty-state';
+        caixaVazia.setAttribute('role', 'status');
+        tdVazio.appendChild(caixaVazia);
+        preencherVazio(caixaVazia, currentSearchTerm.toLowerCase().trim());
     }
     linhas.forEach(function(l) {
         var tr = corpo.insertRow();
@@ -353,7 +387,9 @@ function atualizarTabela() {
         }
         tr.appendChild(tdStatus);
         tr.appendChild(celula(l.idadeTexto.replace(/^Último evento\s*/, '') || '—', 'Último evento'));
+        tr.lastChild.className = 'col-secundaria';
         tr.appendChild(celula(l.tiny || '—', 'Tiny'));
+        tr.lastChild.className = 'col-secundaria';
 
         var tdAcoes = document.createElement('td');
         tdAcoes.setAttribute('data-label', 'Ações');
