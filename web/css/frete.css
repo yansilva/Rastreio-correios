@@ -108,7 +108,8 @@ h1 .icon { width: 0.95em; height: 0.95em; margin-right: 4px; }
     .container > .nav-tabs { grid-row: 2; grid-column: 1; justify-self: start; width: calc(100% - 400px); margin: 30px 0 16px 0; }
     .container > .header-tools { grid-row: 2; grid-column: 1; justify-self: end; align-self: center; position: static; display: flex; margin: 30px 0 16px 0; }
 }
-.btn-theme, .btn-limpar {
+/* .btn-limpar (botão secundário) tem o estilo base no main.css; aqui fica só o botão de tema */
+.btn-theme {
     background: var(--color-surface);
     color: var(--color-text-main);
     border: 1px solid var(--color-border-strong);
@@ -125,24 +126,23 @@ h1 .icon { width: 0.95em; height: 0.95em; margin-right: 4px; }
     gap: 8px;
     transition: var(--transition);
 }
-.btn-theme:hover, .btn-limpar:hover {
+.btn-theme:hover {
     background: var(--color-surface-hover);
     border-color: var(--color-primary);
     color: var(--color-primary);
 }
-[data-theme="dark"] .btn-theme:hover, [data-theme="dark"] .btn-limpar:hover { color: var(--color-link); }
-.btn-theme:active, .btn-limpar:active { transform: scale(0.97); }
+[data-theme="dark"] .btn-theme:hover { color: var(--color-link); }
+.btn-theme:active { transform: scale(0.97); }
 /* Mostra o tema de destino: lua/"Escuro" no claro, sol/"Claro" no escuro */
 .btn-theme .icon-sun, .btn-theme .tema-claro { display: none; }
 [data-theme="dark"] .btn-theme .icon-sun, [data-theme="dark"] .btn-theme .tema-claro { display: inline-block; }
 [data-theme="dark"] .btn-theme .icon-moon, [data-theme="dark"] .btn-theme .tema-escuro { display: none; }
 
-.nav-tab:focus-visible, .btn-theme:focus-visible, .btn-limpar:focus-visible {
+.nav-tab:focus-visible, .btn-theme:focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 3px;
 }
-[data-theme="dark"] .nav-tab:focus-visible, [data-theme="dark"] .btn-theme:focus-visible,
-[data-theme="dark"] .btn-limpar:focus-visible { outline-color: var(--color-link); }
+[data-theme="dark"] .nav-tab:focus-visible, [data-theme="dark"] .btn-theme:focus-visible { outline-color: var(--color-link); }
 
 /* Filter Bar */
 .filter-bar {
@@ -399,7 +399,7 @@ h1 .icon { width: 0.95em; height: 0.95em; margin-right: 4px; }
         animation-duration: 0.01ms !important;
         transition-duration: 0.01ms !important;
     }
-    .btn-theme:active, .btn-limpar:active { transform: none; }
+    .btn-theme:active { transform: none; }
 }
 
 @media (max-width: 640px) {

@@ -554,10 +554,63 @@ h1 {
     margin-top: 0;
 }
 
+/* Botão secundário .btn-limpar (botão "Limpar busca" ou link "Ver o painel" do vazio, e o "Limpar filtro" do Frete). O estilo base fica
+   aqui, no main.css, porque todas as páginas carregam; antes só existia no frete.css e no Painel/Atrasados saía o visual do navegador.
+   inline-flex faz o link <a> ficar igual ao botão. */
+.btn-limpar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 10px 18px;
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+    color: var(--color-text-main);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-md);
+    box-shadow: none;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.btn-limpar:hover {
+    color: var(--color-primary);
+    background: var(--color-surface-hover);
+    border-color: var(--color-primary);
+}
+
+[data-theme="dark"] .btn-limpar:hover {
+    color: var(--color-link);
+}
+
+.btn-limpar:active {
+    transform: scale(0.97);
+}
+
+.btn-limpar:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 3px;
+}
+
+[data-theme="dark"] .btn-limpar:focus-visible {
+    outline-color: var(--color-link);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .btn-limpar:active {
+        transform: none;
+    }
+}
+
 /* Ação do vazio: o botão secundário, na largura do texto (nunca esticado) */
 .empty-acoes .btn-limpar {
     width: auto;
     min-height: 36px;
+    padding: 6px 18px;
     text-decoration: none;
 }
 

@@ -56,7 +56,11 @@ function aplicarFiltros() {
 
     cards.forEach(card => {
         const val = parseFloat(card.getAttribute('data-valor')) || 0;
-        const casaBusca = !termo || normalizarTexto(card.getAttribute('data-pedido') + ' ' + card.getAttribute('data-busca')).includes(termo);
+        const textoCard = normalizarTexto(card.getAttribute('data-pedido') + ' ' + card.getAttribute('data-busca'));
+        // Busca só de números (CPF/CNPJ, pedido): compara também sem pontos, traços e barras
+        const soNumeros = /^[\d.\-\/\s]+$/.test(termo) && termo.replace(/\D/g, '').length >= 3;
+        const casaBusca = !termo || textoCard.includes(termo) ||
+            (soNumeros && textoCard.replace(/[.\-\/]/g, '').includes(termo.replace(/[.\-\/\s]/g, '')));
         // Intervalo invertido: não filtra valor, só avisa
         if (casaBusca && (invertido || (val >= minVal && val <= maxVal))) {
             card.style.display = '';

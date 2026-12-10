@@ -447,14 +447,17 @@ function applyFilters() {
 
     cards.forEach(function(card) {
         var cardStatus = card.getAttribute('data-status') || '';
-        var cardText = textoDeBusca(card).toLowerCase();
+        // O nome original do cliente (com CPF/CNPJ), quando difere do mostrado, também entra na busca
+        var cardText = (textoDeBusca(card) + ' ' + (card.getAttribute('data-cliente-original') || '')).toLowerCase();
 
         // Condição 1: Filtro de status
         // data-status aceita várias categorias separadas por espaço (ex.: "em_transito atrasado")
         var matchesStatus = !activeStatusFilter || cardStatus.split(/\s+/).indexOf(activeStatusFilter) !== -1;
 
         // Condição 2: Busca por texto (número, cliente, código, cidade)
-        var matchesSearch = !term || cardText.includes(term);
+        // Busca só de números (CPF/CNPJ, pedido): "34669925" acha "34.669.925", ignorando pontos, traços e barras
+        var matchesSearch = !term || cardText.includes(term) ||
+            (/^[\d.\-\/\s]+$/.test(term) && term.replace(/\D/g, '').length >= 3 && cardText.replace(/[.\-\/]/g, '').includes(term.replace(/[.\-\/\s]/g, '')));
 
         if (matchesStatus && matchesSearch) {
             if (card.classList.contains('order-hidden')) {

@@ -47,6 +47,7 @@ from correios.exceptions import CorreiosAuthError, CorreiosError
 from correios.icons import ICON_SPRITE
 from correios.models import EventoRastreio
 from correios.navegacao import ferramentas_html, nav_html, nivel_urgencia, salvar_contagem_atrasados
+from correios.nomes import nome_para_exibir
 from correios.pagina_entregues import gerar_pagina_entregues
 from correios.retirada import botao_copiar_endereco, retirada_curta_html
 from correios.tracking import marcas_do_evento
@@ -230,7 +231,7 @@ def _linha_de_atrasado(item: dict, tem_cliente: bool, tem_status: bool) -> str:
 
     # Mesmo rótulo e mesma cor de selo do painel; a célula fica visível no celular (diz se espera retirada)
     status_label, classe_selo = ROTULO_SELO.get(item["status"], (str(item["status"]), "badge-neutral"))
-    td_cliente = f'<td data-label="Cliente">{escape(item.get("cliente", ""))}</td>' if tem_cliente else ""
+    td_cliente = f'<td data-label="Cliente">{escape(nome_para_exibir(item.get("cliente", "")))}</td>' if tem_cliente else ""
     # Retirada: forma curta do endereço depois do selo e botão de copiar o endereço na coluna Ações
     em_retirada = item["status"] == "aguardando_retirada"
     local_retirada = item.get("retirada_local") if em_retirada else None

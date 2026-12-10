@@ -37,3 +37,4 @@
 - 2026-12-09: a demo (python Arquivos/demo_data.py <pasta>) gera Painel, Atrasados e Entregues sem Frete, Alto e Sem postagem; para ver no navegador é preciso servir a pasta junto com web/.
 - 2026-12-09: para ver a demo no navegador sem tocar no projeto, copiar web/ para a pasta da demo no scratchpad e servir com python -m http.server 8765 --bind 127.0.0.1 (em background); parar o servidor e limpar o localStorage dessa origem no fim.
 - 2026-12-09: ao especificar um componente comum que já existe em duas folhas (frete.css e components.css), dizer no DESIGN.md quais blocos saem de cada uma, com as linhas; senão o frontend soma a regra nova às antigas.
+- 2026-12-10: quando um componente sobe para folha comum (main.css), conferir também as classes que ele usa por dentro (ex.: .btn-limpar), que podem ter o estilo de base só na folha antiga; medir o computed do botão na página que não carrega a folha antiga.

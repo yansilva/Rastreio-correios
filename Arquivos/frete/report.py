@@ -17,6 +17,7 @@ from typing import Any
 from correios.cache import gravar_texto
 from correios.icons import ICON_SPRITE, icone
 from correios.navegacao import nav_html
+from correios.nomes import nome_para_exibir
 
 from .config import FreteConfig
 
@@ -240,15 +241,19 @@ class FreteReportGenerator:
             # Texto da busca: cliente, cidade e CEP (com e sem hífen); o número do pedido já está em "pedido"
             cep_fmt = _fmt_cep(pedido.get('cep_destino', '—'))
             cep_digitos = "".join(ch for ch in cep_fmt if ch.isdigit())
+            nome_original = str(pedido.get('nome_cliente') or '').strip()
+            nome_cliente = nome_para_exibir(nome_original) or '—'
+            # Quando o nome mudou, a busca ainda enxerga o original (com o CPF/CNPJ)
+            nome_busca = nome_cliente if nome_original in ('', nome_cliente) else f"{nome_cliente} {nome_original}"
             texto_busca = html.escape(
-                f"{pedido.get('nome_cliente', '')} {pedido.get('destino_label', '')} {cep_fmt} {cep_digitos}",
+                f"{nome_busca} {pedido.get('destino_label', '')} {cep_fmt} {cep_digitos}",
                 quote=True,
             )
             situacao = pedido.get('situacao', '')
             # Pedido, cliente, cidade, situação e CEP vêm do Tiny: tudo que entra no HTML sai escapado
             numero_esc = html.escape(str(pedido['numero']), quote=True)
             situacao_esc = html.escape(str(situacao), quote=True)
-            cliente_esc = html.escape(str(pedido.get('nome_cliente', '—')), quote=True)
+            cliente_esc = html.escape(nome_cliente, quote=True)
             destino_esc = html.escape(str(pedido.get('destino_label', '—')), quote=True)
             cep_esc = html.escape(cep_fmt, quote=True)
             badge_html = f'<span class="pedido-badge">{situacao_esc}</span>' if situacao != situacao_comum else ""

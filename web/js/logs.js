@@ -242,9 +242,8 @@ async function atualizarDados() {
             } catch (e) {
                 // Corpo inválido: mostra o aviso sem o tempo restante
             }
-            const min = Math.floor(remaining / 60);
-            const sec = remaining % 60;
-            showToast(`⏳ Cooldown ativo! Próxima atualização permitida em ${min}m ${sec}s`, 'var(--color-warning)');
+            // Mesmo tom e formato M:SS do "Recarregar dados salvos"
+            showToast(remaining > 0 ? `⏳ Aguarde ${tempoEspera(remaining)} para consultar de novo.` : '⏳ Aguarde um instante para consultar de novo.', 'var(--color-warning)');
             if (consoleDiv) consoleDiv.style.display = 'none';
             if (spinner) spinner.style.display = 'none';
             // O botão fica desativado com o tempo que falta, e libera sozinho ao zerar

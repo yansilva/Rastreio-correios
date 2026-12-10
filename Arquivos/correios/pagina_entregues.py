@@ -14,6 +14,7 @@ from correios.cards import estado_vazio_html
 from correios.historico_entregas import _inicio_semana, dias_ate_entrega, entregas_da_semana, resumo
 from correios.icons import ICON_SPRITE
 from correios.navegacao import ferramentas_html, nav_html
+from correios.nomes import nome_para_exibir
 
 ARQUIVO_ENTREGUES = "entregues_semana.html"
 
@@ -30,6 +31,12 @@ def _intervalo_semana(agora: datetime, deslocamento: int):
 def _texto(valor: str | None) -> str:
     """Texto escapado; vazio vira traço."""
     return escape(valor) if valor else "—"
+
+
+def _nome_html(cliente: str | None) -> str:
+    """Nome do cliente sem o CPF/CNPJ do Tiny (o dado guardado não muda)."""
+    nome = nome_para_exibir(cliente)
+    return f'<span class="entregues-nome" title="{escape(nome, quote=True)}">{_texto(nome)}</span>'
 
 
 def _fmt_data(iso: str | None) -> str:
@@ -91,7 +98,7 @@ def _linhas_html(itens: list[dict]) -> str:
         linhas += f"""
                     <tr role="row">
                         <td role="cell" data-label="Pedido"><strong>#{escape(item["pedido"])}</strong></td>
-                        <td role="cell" data-label="Cliente"><span class="entregues-nome" title="{escape(item.get("cliente") or "", quote=True)}">{_texto(item.get("cliente"))}</span></td>
+                        <td role="cell" data-label="Cliente">{_nome_html(item.get("cliente"))}</td>
                         <td role="cell" data-label="Rastreio"><span class="entregues-rastreio">{rastreio}</span><button type="button" class="btn-copy" data-copy="{rastreio}" aria-label="Copiar rastreio {rastreio}">Copiar rastreio</button></td>
                         <td role="cell" data-label="Cidade" class="col-secundaria">{_texto(item.get("cidade"))}</td>
                         <td role="cell" data-label="Postado em" class="col-secundaria">{_fmt_data(item.get("postado_em"))}</td>

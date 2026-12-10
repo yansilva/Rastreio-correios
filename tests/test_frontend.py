@@ -301,7 +301,7 @@ def test_busca_ignora_texto_so_para_leitor_de_tela():
 
     assert "function textoDeBusca(no) {" in dash_js
     assert "classList.contains('sr-only')" in dash_js
-    assert "var cardText = textoDeBusca(card).toLowerCase();" in dash_js
+    assert "var cardText = (textoDeBusca(card) + ' ' + (card.getAttribute('data-cliente-original') || '')).toLowerCase();" in dash_js
     assert "card.textContent.toLowerCase()" not in dash_js
 
 

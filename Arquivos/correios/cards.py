@@ -4,6 +4,7 @@ from datetime import datetime
 from html import escape
 
 from .icons import icone
+from .nomes import nome_para_exibir
 from .retirada import retirada_html
 
 # Ordem em que os pedidos aparecem: o que pede ação do operador vem primeiro e os casos encerrados vão ao fim
@@ -356,6 +357,8 @@ def montar_card_pedido(
     Com numero_txt, o título sai em partes (número, cliente e código), cada uma num span; sem ele,
     o parâmetro titulo é usado como veio, para quem ainda o passa pronto.
     """
+    cliente_original = cliente
+    cliente = nome_para_exibir(cliente)  # sem o CPF/CNPJ que o Tiny às vezes põe antes do nome
     classe = "order-card"
     if encerrado:
         classe += " order-closed"
@@ -411,6 +414,9 @@ def montar_card_pedido(
         atributos += f' data-rastreio="{escape(rastreio, quote=True)}"'
     if cliente:
         atributos += f' data-cliente="{escape(cliente, quote=True)}"'
+        # Só quando o nome mudou: a busca do painel ainda acha o pedido pelo CPF/CNPJ
+        if cliente_original.strip() != cliente:
+            atributos += f' data-cliente-original="{escape(cliente_original.strip(), quote=True)}"'
     if numero:
         atributos += f' data-pedido="{escape(numero, quote=True)}"'
     if idade_dias is not None:

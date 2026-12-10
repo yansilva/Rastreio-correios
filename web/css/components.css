@@ -3516,6 +3516,34 @@ b,
     }
 }
 
+/* Entregues entre 641 e 1023px: o "Copiar rastreio" vira botão só de ícone (44x44, nome acessível no aria-label do HTML) e fica ao
+   lado do código, em vez de descer para uma segunda linha (a linha ia de 77px para 98px). Mesmo ícone da Compacta do celular. */
+@media (min-width: 641px) and (max-width: 1023px) {
+    .entregues-painel td[data-label="Rastreio"] .btn-copy {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        min-width: 44px;
+        height: 44px;
+        min-height: 44px;
+        margin-top: 0;
+        padding: 0;
+        font-size: 0;
+        line-height: 0;
+        vertical-align: middle;
+    }
+
+    .entregues-painel td[data-label="Rastreio"] .btn-copy::before {
+        content: "";
+        width: 20px;
+        height: 20px;
+        background-color: currentColor;
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='13' height='13' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3C/svg%3E") center / contain no-repeat;
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='13' height='13' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+}
+
 /* Entregues entre 641 e 1023px: Cidade e "Postado em" saem da tela (como no celular; o leitor de tela continua lendo) e as
    datas não quebram de linha */
 @media (min-width: 641px) and (max-width: 1023px) {

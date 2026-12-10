@@ -6,6 +6,9 @@ import queue
 import urllib.parse
 from typing import Any
 
+from correios.cards import estado_vazio_html
+from correios.icons import ICON_SPRITE
+
 from .config import ServerConfig
 from .logger import ServerLogQueue, logger
 from .security import host_permitido, ip_na_rede_local, origem_confiavel, resolve_public_path
@@ -262,15 +265,22 @@ class RastreioRequestHandler(http.server.SimpleHTTPRequestHandler):
 
         self._serve_file(safe_file, content_type=content_type)
 
+    # Mesmo CSS e mesmo app.js (tema) das outras páginas, sem nada inline; o estado vazio é o padrão do painel
     PAGINA_NAO_ENCONTRADA = (
         '<!DOCTYPE html><html lang="pt-br"><head><meta charset="UTF-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1.0">'
         "<title>Página não encontrada</title>"
-        '<link rel="stylesheet" href="/web/css/main.css"></head>'
-        '<body><main class="container"><div class="empty-state">'
-        "<h1>Página não encontrada</h1>"
-        '<p><a href="/">Voltar ao Painel</a></p>'
-        "</div></main></body></html>"
+        '<link rel="stylesheet" href="/web/css/main.css">'
+        '<link rel="stylesheet" href="/web/css/components.css"></head>'
+        f"<body>{ICON_SPRITE}"
+        '<main class="container">'
+        + estado_vazio_html(
+            "Página não encontrada",
+            "O endereço não existe neste painel.",
+            acao_href="/relatorio_rastreio.html",  # absoluto: o 404 pode vir de um caminho com subpastas
+            acao_rotulo="Voltar ao Painel",
+        )
+        + '</main><script src="/web/js/app.js"></script></body></html>'
     )
 
     def _send_not_found_page(self) -> None:

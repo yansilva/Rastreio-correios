@@ -623,11 +623,16 @@ class TestRastreioRequestHandler(unittest.TestCase):
         self.assertIn("text/html; charset=utf-8", cabecalhos)
         self.assertIn("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self';", cabecalhos)
         self.assertIn("X-Frame-Options: DENY", cabecalhos)
-        self.assertIn("<h1>Página não encontrada</h1>", corpo)
-        self.assertIn('<a href="/">Voltar ao Painel</a>', corpo)
+        # Estado vazio padrão, com a ação dentro de .empty-acoes
+        self.assertIn('<h2 class="empty-titulo">Página não encontrada</h2>', corpo)
+        self.assertIn('<div class="empty-acoes"><a class="btn-limpar" href="/relatorio_rastreio.html">Voltar ao Painel</a></div>', corpo)
+        self.assertIn('<div class="empty-state">', corpo)
+        # Mesmo CSS e o app.js do tema, como as outras páginas
         self.assertIn('<link rel="stylesheet" href="/web/css/main.css">', corpo)
+        self.assertIn('<link rel="stylesheet" href="/web/css/components.css">', corpo)
+        self.assertIn('<script src="/web/js/app.js"></script>', corpo)
         # Sem nada inline: o mesmo critério das páginas geradas
-        self.assertNotRegex(corpo, r"<style|<script|\sstyle\s*=|\son[a-z]+\s*=|javascript:")
+        self.assertNotRegex(corpo, r"<style|<script(?![^>]*\bsrc=)|\sstyle\s*=|\son[a-z]+\s*=|javascript:")
 
     def test_404_de_rota_de_api_continua_json(self):
         handler = DummyHandler(b"", "GET", "/api/nao_existe.json")
