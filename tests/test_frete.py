@@ -716,6 +716,22 @@ class TestFreteReportGenerator(unittest.TestCase):
         return (pathlib.Path(__file__).resolve().parents[1] / "web" / "js" / "frete.js").read_text(encoding="utf-8")
 
     @staticmethod
+    def _cartoes(html):
+        """Só os cartões do celular: a tabela do PC repete os selos e o selo de situação."""
+        return html[html.index('<div class="frete-cartoes"'):]
+
+    def _renderizar_pedidos(self, lista_de_servicos):
+        """HTML de um lote com um pedido por dicionário de serviços (numeração 1001, 1002...)."""
+        generator = FreteReportGenerator(config=FreteConfig(cep_origem="05617010"))
+        pedidos = [{
+            "numero": str(1001 + i), "situacao": "Aberto", "nome_cliente": "Teste", "valor": 150.0,
+            "cep_destino": "01001000", "destino_label": "São Paulo/SP", "servicos": servicos,
+        } for i, servicos in enumerate(lista_de_servicos)]
+        with patch("builtins.open", unittest.mock.mock_open()) as mock_file:
+            generator.gerar_html(pedidos)
+            return "".join(c.args[0] for c in mock_file().write.call_args_list if c.args)
+
+    @staticmethod
     def _cards(html):
         """Conteúdo de cada cartão de serviço disponível, na ordem da página (com ou sem a classe 'barato')."""
         import re
@@ -732,11 +748,11 @@ class TestFreteReportGenerator(unittest.TestCase):
         self.assertIn("2 dias úteis", html)
 
     def test_selos_mais_barato_e_mais_rapido(self):
-        html = self._renderizar({
+        html = self._cartoes(self._renderizar({
             "03220": self._servico(20.0, 4),
             "03158": self._servico(50.0, 1),
             "03140": self._servico(35.0, 2),
-        })
+        }))
         self.assertEqual(html.count("Mais barato</span>"), 1)
         self.assertEqual(html.count("Mais rápido</span>"), 1)
         self.assertEqual(html.count("servico-selo-barato"), 1)
@@ -747,51 +763,44 @@ class TestFreteReportGenerator(unittest.TestCase):
         self.assertNotIn("var(--color-success-bg)", self._css())
         self.assertNotIn("var(--color-success-text)", self._css())
 
-    def test_empate_no_prazo_mais_rapido_e_o_mais_barato(self):
-        # Mesmo prazo: só o mais barato leva "Mais rápido" (e também "Mais barato", por ser o menor preço)
-        html = self._renderizar({
+    def test_empate_no_prazo_deixa_o_mais_rapido_sem_selo(self):
+        # Mesmo prazo: não há "o" mais rápido; só o mais barato leva selo
+        html = self._cartoes(self._renderizar({
             "03220": self._servico(31.27, 1),
             "03158": self._servico(54.0, 1),
             "03140": {"disponivel": False},
-        })
-        self.assertEqual(html.count("Mais rápido</span>"), 1)
+        }))
+        self.assertEqual(html.count("Mais rápido</span>"), 0)
         self.assertEqual(html.count("Mais barato</span>"), 1)
         self.assertEqual(html.count('<div class="servico-selos">'), 1)
-        self.assertIn('servico-selo-rapido">', html)
         cards = self._cards(html)
-        self.assertIn("Mais rápido", cards[0])            # SEDEX (R$ 31,27)
-        self.assertNotIn("Mais rápido", cards[1])         # SEDEX 12 (R$ 54,00)
+        self.assertIn("Mais barato", cards[0])            # SEDEX (R$ 31,27)
+        self.assertNotIn("Mais barato", cards[1])         # SEDEX 10 (R$ 54,00)
 
     def test_empate_no_prazo_com_mais_barato_em_outro_servico(self):
-        # Mais barato é o de prazo maior; entre os de 1 dia, vence o mais barato
-        html = self._renderizar({
+        html = self._cartoes(self._renderizar({
             "03220": self._servico(20.0, 3),
             "03158": self._servico(30.0, 1),
             "03140": self._servico(25.0, 1),
-        })
+        }))
         self.assertEqual(html.count("Mais barato</span>"), 1)
-        self.assertEqual(html.count("Mais rápido</span>"), 1)
+        self.assertEqual(html.count("Mais rápido</span>"), 0)
         cards = self._cards(html)
         # Ordem por preço: SEDEX (R$ 20,00), SEDEX 12 (R$ 25,00), SEDEX 10 (R$ 30,00)
         self.assertIn("Mais barato", cards[0])
-        self.assertNotIn("Mais rápido", cards[0])
-        self.assertNotIn("Mais barato", cards[1])
-        self.assertIn("Mais rápido", cards[1])            # SEDEX 12: o mais rápido e mais barato entre os de 1 dia
-        self.assertNotIn("Mais barato", cards[2])         # SEDEX 10 (R$ 30,00): nenhum selo
-        self.assertNotIn("Mais rápido", cards[2])
+        self.assertNotIn("servico-selo", cards[1])
+        self.assertNotIn("servico-selo", cards[2])
 
-    def test_empate_no_preco_desempata_pelo_prazo(self):
-        html = self._renderizar({
+    def test_empate_no_preco_deixa_o_mais_barato_sem_selo(self):
+        html = self._cartoes(self._renderizar({
             "03220": self._servico(20.0, 4),
             "03158": self._servico(20.0, 2),
             "03140": self._servico(35.0, 5),
-        })
+        }))
         cards = self._cards(html)
-        self.assertIn("Mais barato", cards[1])            # SEDEX 10: mesmo preço, prazo menor
-        self.assertNotIn("Mais barato", cards[0])
-        self.assertIn("Mais rápido", cards[1])
-        self.assertEqual(html.count("Mais barato</span>"), 1)
+        self.assertEqual(html.count("Mais barato</span>"), 0)
         self.assertEqual(html.count("Mais rápido</span>"), 1)
+        self.assertIn("Mais rápido", cards[1])            # SEDEX 10: o único com 2 dias
 
     def test_selos_com_icone_diferenciado_sem_verde(self):
         html = self._renderizar({
@@ -813,43 +822,56 @@ class TestFreteReportGenerator(unittest.TestCase):
         self.assertNotIn('<span class="servico-selo">', html)
 
     def test_indisponivel_mostra_motivo(self):
-        html = self._renderizar({
-            "03220": self._servico(20.0, 2),
-            "03158": {"disponivel": False, "motivo": "Sem cobertura na região"},
-            "03140": {"disponivel": False, "erro": "x" * 200},
-        })
+        todos = {"03220": self._servico(20.0, 2), "03158": self._servico(25.0, 2), "03140": self._servico(30.0, 2)}
+        html = self._renderizar_pedidos([
+            {"03220": self._servico(20.0, 2),
+             "03158": {"disponivel": False, "motivo": "Sem cobertura na região"},
+             "03140": {"disponivel": False, "erro": "x" * 200}},
+            todos,
+        ])
         self.assertIn("Sem cobertura na região", html)
         # erro longo (técnico) cai no texto padrão (sem o texto cru)
         self.assertNotIn("x" * 200, html)
 
-    def test_indisponiveis_agrupados_em_uma_linha(self):
+    def test_indisponiveis_do_lote_viram_uma_nota_unica(self):
         html = self._renderizar({
             "03220": self._servico(20.0, 2),
             "03158": {"disponivel": False},
             "03140": {"disponivel": False},
         })
         self.assertEqual(html.count('class="servico-card'), 1)
+        self.assertEqual(html.count('<p class="servicos-indisponiveis">'), 0)
+        self.assertIn("SEDEX 10 e SEDEX 12 não atendem nenhum pedido deste lote.", html)
+        self.assertNotIn("servico-card indisponivel", html)
+
+    def test_indisponiveis_agrupados_em_uma_linha(self):
+        todos = {"03220": self._servico(20.0, 2), "03158": self._servico(25.0, 2), "03140": self._servico(30.0, 2)}
+        html = self._renderizar_pedidos([
+            {"03220": self._servico(20.0, 2), "03158": {"disponivel": False}, "03140": {"disponivel": False}},
+            todos,
+        ])
         self.assertEqual(html.count('<p class="servicos-indisponiveis">'), 1)
         self.assertIn("Indisponíveis: SEDEX 10, SEDEX 12 (sem atendimento para esta rota)", html)
-        self.assertNotIn("servico-card indisponivel", html)
 
     def test_indisponivel_sem_repetir_a_palavra(self):
         import re
-        html = self._renderizar({
-            "03220": self._servico(20.0, 2),
-            "03158": {"disponivel": False, "motivo": "Indisponível para esta rota"},
-            "03140": {"disponivel": False, "motivo": "Indisponível"},
-        })
+        todos = {"03220": self._servico(20.0, 2), "03158": self._servico(25.0, 2), "03140": self._servico(30.0, 2)}
+        html = self._renderizar_pedidos([
+            {"03220": self._servico(20.0, 2),
+             "03158": {"disponivel": False, "motivo": "Indisponível para esta rota"},
+             "03140": {"disponivel": False, "motivo": "Indisponível"}},
+            todos,
+        ])
         linha = re.search(r'<p class="servicos-indisponiveis">(.*?)</p>', html).group(1)
         self.assertEqual(linha.lower().count("indispon"), 1)
         self.assertEqual(linha, "Indisponíveis: SEDEX 10, SEDEX 12 (sem atendimento para esta rota)")
 
     def test_indisponivel_unico_formato(self):
-        html = self._renderizar({
-            "03220": self._servico(20.0, 2),
-            "03158": {"disponivel": False},
-            "03140": self._servico(30.0, 3),
-        })
+        todos = {"03220": self._servico(20.0, 2), "03158": self._servico(25.0, 2), "03140": self._servico(30.0, 2)}
+        html = self._renderizar_pedidos([
+            {"03220": self._servico(20.0, 2), "03158": {"disponivel": False}, "03140": self._servico(30.0, 3)},
+            todos,
+        ])
         self.assertIn("Indisponível: SEDEX 10 (sem atendimento para esta rota)", html)
 
     def test_todos_indisponiveis_frase_unica(self):
@@ -863,7 +885,7 @@ class TestFreteReportGenerator(unittest.TestCase):
             "03158": self._servico(48.0, 2),
             "03140": {"disponivel": False},
         })
-        self.assertIn("Pedidos mostrados", html)
+        self.assertIn("Pedido mostrado", html)  # lote de um pedido: singular
         self.assertIn("Menor frete do lote", html)
         self.assertIn('id="sumMenor">R$ 34,50<', html)
         self.assertIn("Com prazo acima de 3 dias", html)
@@ -873,9 +895,11 @@ class TestFreteReportGenerator(unittest.TestCase):
         self.assertNotIn("Com Opções Disponíveis", html)
         self.assertIn("sumMostrados", html)  # atualizado pelo JS do filtro
 
-    def test_resumo_sem_prazo_longo_oculta_cartao(self):
+    def test_resumo_sem_prazo_longo_mantem_o_cartao(self):
         html = self._renderizar({"03220": self._servico(20.0, 2)})
-        self.assertIn('id="sumLongoCard" hidden', html)
+        # O resumo tem sempre os 3 cartões (30ª crítica): o de prazo longo não some
+        self.assertNotIn('id="sumLongoCard" hidden', html)
+        self.assertIn('id="sumLongoCard">', html)
 
     def test_busca_por_pedido_cliente_cidade_e_cep(self):
         html = self._renderizar({"03220": self._servico(20.0, 2)})
@@ -937,7 +961,7 @@ class TestFreteReportGenerator(unittest.TestCase):
 
         with patch("builtins.open", unittest.mock.mock_open()) as mock_file:
             generator.gerar_html([pedido("1", "Em aberto"), pedido("2", "Em aberto"), pedido("3", "Pago")])
-            html = "".join(c.args[0] for c in mock_file().write.call_args_list if c.args)
+            html = self._cartoes("".join(c.args[0] for c in mock_file().write.call_args_list if c.args))
         # Dois pedidos "Em aberto" (situação comum) não repetem o selo; só o "Pago" tem selo
         self.assertEqual(html.count('<span class="pedido-badge">'), 1)
         self.assertIn('<span class="pedido-badge">Pago</span>', html)
@@ -970,11 +994,11 @@ class TestFreteReportGenerator(unittest.TestCase):
         html = self._renderizar({"03220": self._servico(20.0, 2)})
         js = self._js()
         self.assertIn('id="filtroVazio" role="status"', html)
-        self.assertIn("Nenhum pedido neste intervalo de valor.", js)
+        self.assertIn("Nenhum pedido encontrado com estes filtros.", js)
         self.assertIn("Limpar filtro", js)
         self.assertIn("limparFiltro", js)
-        self.assertIn('id="filterAviso" aria-live="polite"', html)
-        self.assertIn("O mínimo é maior que o máximo.", js)
+        self.assertIn('<p class="campo-erro" id="valMax-erro" aria-live="polite"></p>', html)
+        self.assertIn("O valor máximo precisa ser maior que o mínimo", js)
 
     def test_rotulos_e_placeholders_do_filtro(self):
         html = self._renderizar({"03220": self._servico(20.0, 2)})
@@ -1058,7 +1082,8 @@ class TestFreteReportGenerator(unittest.TestCase):
         html = self._gerar_com_menores([11.94, 30.0, 11.94])
         # Âncora vai para o primeiro empatado; o rótulo cita os demais
         self.assertIn('href="#pedido-1001"', html)
-        self.assertIn('<span id="sumMenorPedido"> · Pedidos #1001 e #1003</span>', html)
+        self.assertIn('<span id="sumMenorPedido" title="Pedidos #1001 e #1003"> · 2 pedidos'
+                      '<span class="sr-only">: #1001 e #1003</span></span>', html)
 
 
 # ============== TESTES DE COMPATIBILIDADE ==============

@@ -36,6 +36,10 @@ _ICONE_RAPIDO = (
     '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">'
     '<path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>'
 )
+_ICONE_ESTRELA = (
+    '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">'
+    '<path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.2-5.9 3.2 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>'
+)
 
 
 def _fmt_prazo(prazo: Any) -> str:
@@ -103,9 +107,9 @@ def _ordem_servicos(servicos: dict[str, Any], codigos: list[str]) -> list[str]:
 def _destaques(servicos: dict[str, Any], codigos: list[str]) -> tuple[str | None, str | None]:
     """Código do serviço mais barato e do mais rápido: um único serviço para cada selo.
 
-    Empate no prazo: o mais rápido é o mais barato entre eles. Empate no preço: o mais barato é
-    o de menor prazo. Persistindo o empate, vale a ordem da configuração.
-    Só destaca quando há pelo menos duas opções comparáveis; com uma só, o selo seria ruído.
+    Empate no menor preço (ou no menor prazo) entre serviços: aquele critério fica sem selo, porque não
+    há "o" mais barato (30ª crítica). Só destaca quando há pelo menos duas opções comparáveis; com uma
+    só, o selo seria ruído. O mesmo serviço nos dois critérios vira "Melhor opção" (ver `_selos_html`).
     """
     precos: dict[str, float] = {}
     prazos: dict[str, float] = {}
@@ -118,14 +122,49 @@ def _destaques(servicos: dict[str, Any], codigos: list[str]) -> tuple[str | None
         if isinstance(info.get("prazo"), (int, float)) and info["prazo"] > 0:
             prazos[cod] = info["prazo"]
 
-    ordem = {cod: i for i, cod in enumerate(codigos)}
-    sem_dado = float("inf")
-    barato = rapido = None
-    if len(precos) >= 2:
-        barato = min(precos, key=lambda c: (precos[c], prazos.get(c, sem_dado), ordem[c]))
-    if len(prazos) >= 2:
-        rapido = min(prazos, key=lambda c: (prazos[c], precos.get(c, sem_dado), ordem[c]))
-    return barato, rapido
+    return _vencedor_unico(precos), _vencedor_unico(prazos)
+
+
+def _vencedor_unico(valores: dict[str, float]) -> str | None:
+    """Código com o menor valor, só se houver 2+ opções e o menor não estiver empatado."""
+    if len(valores) < 2:
+        return None
+    menor = min(valores.values())
+    empatados = [c for c, v in valores.items() if v == menor]
+    return empatados[0] if len(empatados) == 1 else None
+
+
+def _selos_html(cod: str, cod_barato: str | None, cod_rapido: str | None) -> str:
+    """Selos de um serviço: 'Melhor opção' quando ele é o mais barato e o mais rápido; senão um por critério."""
+    if cod == cod_barato and cod == cod_rapido:
+        return f'<span class="servico-selo servico-selo-melhor">{_ICONE_ESTRELA} Melhor opção</span>'
+    selos = ""
+    if cod == cod_barato:
+        selos += f'<span class="servico-selo servico-selo-barato">{_ICONE_BARATO} Mais barato</span>'
+    if cod == cod_rapido:
+        selos += f'<span class="servico-selo servico-selo-rapido">{_ICONE_RAPIDO} Mais rápido</span>'
+    return selos
+
+
+def _lista_nomes(nomes: list[str]) -> str:
+    """'A', 'A e B', 'A, B e C'."""
+    if len(nomes) <= 1:
+        return "".join(nomes)
+    return ", ".join(nomes[:-1]) + " e " + nomes[-1]
+
+
+def _aviso_servicos_html(fora_do_lote: list[tuple[str, str]]) -> str:
+    """Nota única sobre serviços que não atendem nenhum pedido do lote (pares nome, motivo já escapados)."""
+    if not fora_do_lote:
+        return ""
+    nomes = _lista_nomes([html.escape(n) for n, _ in fora_do_lote])
+    if len(fora_do_lote) == 1:
+        motivo = fora_do_lote[0][1]
+        motivo = "sem atendimento para estas rotas" if motivo == _MOTIVO_PADRAO else motivo
+        texto = f"{nomes} não atende nenhum pedido deste lote ({motivo})."
+    else:
+        texto = f"{nomes} não atendem nenhum pedido deste lote."
+    return f'<p class="frete-aviso-servicos">{icone("info")} {texto}</p>'
 
 
 class FreteReportGenerator:
@@ -175,8 +214,25 @@ class FreteReportGenerator:
             '<p class="prazos-aviso">Prazos indisponíveis nesta consulta</p>' if sem_prazo_no_lote else ""
         )
 
-        # Monta os cards de pedido
+        # Serviços que não atendem nenhum pedido do lote viram uma nota única (e não uma coluna nem uma linha por pedido)
+        codigos_config = list(config.servicos.keys())
+        colunas = [
+            c for c in codigos_config
+            if any((p.get("servicos", {}).get(c) or {}).get("disponivel") for p in pedidos_com_frete)
+        ]
+        fora_do_lote: list[tuple[str, str]] = []
+        if pedidos_com_frete:
+            for c in codigos_config:
+                if c in colunas:
+                    continue
+                motivos = [_motivo_indisponivel(p.get("servicos", {}).get(c) or {}) for p in pedidos_com_frete]
+                proprio = next((m for m in motivos if m != _MOTIVO_PADRAO), _MOTIVO_PADRAO)
+                fora_do_lote.append((config.servicos[c], proprio))
+        aviso_servicos_html = _aviso_servicos_html(fora_do_lote)
+
+        # Monta os cards de pedido (celular) e as linhas da tabela (PC)
         cards_html = ""
+        linhas_html = ""
         for pedido in pedidos_com_frete:
             try:
                 valor_float = float(pedido.get('valor', 0))
@@ -214,12 +270,8 @@ class FreteReportGenerator:
                         msg = html.escape(str(info["msg_prazo"]))
                         msg_prazo_html = f'\n                    <div class="servico-msg-prazo" title="{msg}">{icone("alert-triangle")} {msg}</div>'
 
-                    selos = ""
-                    if cod == cod_barato:
-                        selos += f'<span class="servico-selo servico-selo-barato">{_ICONE_BARATO} Mais barato</span>'
-                    if cod == cod_rapido:
-                        selos += f'<span class="servico-selo servico-selo-rapido">{_ICONE_RAPIDO} Mais rápido</span>'
-                    selos_html = f'\n                    <div class="servico-selos">{selos}</div>' if selos else ""
+                    selos = _selos_html(cod, cod_barato, cod_rapido)
+                    selos_html =f'\n                    <div class="servico-selos">{selos}</div>' if selos else ""
 
                     servicos_html += f"""
                 <div class="servico-card disponivel{' barato' if cod == cod_barato else ''}">
@@ -227,10 +279,15 @@ class FreteReportGenerator:
                     <div class="servico-preco">{preco_display}</div>
                     {prazo_html}{msg_prazo_html}{selos_html}
                 </div>"""
-                else:
+                elif cod in colunas:
+                    # Só a exceção do pedido: o serviço que não atende nenhum pedido do lote está na nota única
                     indisponiveis.append((nome, _motivo_indisponivel(info)))
 
-            nota_indisp = _linha_indisponiveis(indisponiveis, todos=not servicos_html)
+            nota_indisp = (
+                "Nenhum serviço disponível para este destino."
+                if not servicos_html
+                else _linha_indisponiveis(indisponiveis, todos=False)
+            )
             nota_html = f'\n            <p class="servicos-indisponiveis">{nota_indisp}</p>' if nota_indisp else ""
             menor_attr = f"{min(precos_pedido)}" if precos_pedido else ""
             grid_html = f"""
@@ -258,8 +315,41 @@ class FreteReportGenerator:
             cep_esc = html.escape(cep_fmt, quote=True)
             badge_html = f'<span class="pedido-badge">{situacao_esc}</span>' if situacao != situacao_comum else ""
 
+            # Linha da tabela (PC): mesmos data-* do cartão; o id do pedido e o foco vão para a linha
+            celulas = ""
+            for cod in colunas:
+                info = servicos_pedido.get(cod) or {"disponivel": False}
+                if info.get("disponivel"):
+                    prazo_cel = "" if sem_prazo_no_lote else (
+                        f'<div class="servico-prazo">{icone("clock")} {_fmt_prazo(info.get("prazo"))}</div>'
+                    )
+                    selos_cel = _selos_html(cod, cod_barato, cod_rapido)
+                    msg_cel = ""
+                    if info.get("msg_prazo"):
+                        msg = html.escape(str(info["msg_prazo"]), quote=True)
+                        msg_cel = f'<span class="sr-only">Aviso: {msg}</span>'
+                        prazo_cel = prazo_cel.replace('<div class="servico-prazo">', f'<div class="servico-prazo" title="{msg}">', 1)
+                    celulas += (
+                        f'<td class="frete-celula"><div class="frete-celula-topo">'
+                        f'<span class="frete-preco">{html.escape(str(info.get("preco_fmt") or "—"))}</span>{selos_cel}</div>'
+                        f"{prazo_cel}{msg_cel}</td>"
+                    )
+                else:
+                    motivo = _motivo_indisponivel(info)
+                    celulas += (
+                        f'<td class="frete-celula frete-celula-indisp"><span class="frete-indisp" title="{motivo}">Indisponível</span>'
+                        f'<span class="sr-only">: {motivo}</span></td>'
+                    )
+            cep_curto = html.escape(cep_fmt)
+            linhas_html += f"""
+                    <tr id="pedido-{numero_esc}" tabindex="-1" data-pedido="{numero_esc}" data-busca="{texto_busca}" data-valor="{valor_float}" data-menor="{menor_attr}" data-longo="{1 if prazo_longo else 0}">
+                        <th scope="row" class="frete-pedido"><span class="frete-pedido-linha"><span class="pedido-numero"><span class="sr-only">Pedido </span>#{numero_esc}</span> <span class="pedido-valor">{valor_fmt}</span>{badge_html}</span><span class="frete-cliente" title="{cliente_esc}">{cliente_esc}</span></th>
+                        <td class="frete-destino"><span class="frete-cidade">{destino_esc}</span><span class="cep frete-cep">{cep_curto}</span></td>
+                        {celulas}
+                    </tr>"""
+
             cards_html += f"""
-        <div class="pedido-card" id="pedido-{numero_esc}" tabindex="-1" data-pedido="{numero_esc}" data-busca="{texto_busca}" data-valor="{valor_float}" data-menor="{menor_attr}" data-longo="{1 if prazo_longo else 0}">
+        <div class="pedido-card" tabindex="-1" data-pedido="{numero_esc}" data-busca="{texto_busca}" data-valor="{valor_float}" data-menor="{menor_attr}" data-longo="{1 if prazo_longo else 0}">
             <div class="pedido-header">
                 <div class="pedido-left">
                     <span class="pedido-linha"><span class="pedido-numero">Pedido #{numero_esc}</span> <span class="pedido-valor">{valor_fmt}</span></span>
@@ -279,19 +369,49 @@ class FreteReportGenerator:
 
         # Estado vazio
         if not pedidos_com_frete:
-            cards_html = f"""
+            corpo_html = f"""
         <div class="empty-state">
             <div class="empty-icon">{icone("inbox")}</div>
             <h2 class="empty-titulo">Nenhum pedido em aberto</h2>
             <p class="empty-texto">Todos os pedidos do período já foram enviados ou não possuem CEP de destino.</p>
         </div>"""
+            titulo_html = ""
+        else:
+            cabecalho_servicos = "".join(f'<th scope="col">{html.escape(config.servicos[c])}</th>' for c in colunas)
+            corpo_html = f"""
+        <div class="table-wrapper">
+            <table class="orders-table frete-tabela">
+                <caption class="sr-only">Fretes por pedido; preço e prazo de cada serviço</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Pedido</th>
+                        <th scope="col">Destino</th>
+                        {cabecalho_servicos}
+                    </tr>
+                </thead>
+                <tbody>{linhas_html}
+                </tbody>
+            </table>
+        </div>
+        <div class="frete-cartoes">{cards_html}
+        </div>"""
+            # O título conta o lote inteiro: não muda com o filtro (quem muda é o "Mostrando N de M")
+            titulo_html = (
+                f'<h2 class="frete-titulo">{total_pedidos} {"pedido" if total_pedidos == 1 else "pedidos"} em aberto</h2>'
+            )
 
-        # Menor frete do lote: link para o pedido de origem (no empate, o primeiro é o destino e os demais são citados)
+        # Menor frete do lote: link para o pedido de origem (no empate, o primeiro é o destino e os demais ficam no title)
+        pedido_menor_attr = ""
         if minimos_pedidos:
             menor_valor = min(v for v, _ in minimos_pedidos)
             numeros_menor = [n for v, n in minimos_pedidos if v == menor_valor]
             ancora_menor = f' href="#pedido-{html.escape(numeros_menor[0], quote=True)}"'
-            pedido_menor_txt = html.escape(f" · {_rotulo_pedidos(numeros_menor)}")
+            if len(numeros_menor) == 1:
+                pedido_menor_txt = html.escape(f" · {_rotulo_pedidos(numeros_menor)}")
+            else:
+                lista = html.escape(_rotulo_pedidos(numeros_menor)[len("Pedidos "):])
+                pedido_menor_attr = f' title="Pedidos {lista}"'
+                pedido_menor_txt = f' · {len(numeros_menor)} pedidos<span class="sr-only">: {lista}</span>'
         else:
             ancora_menor = ""
             pedido_menor_txt = ""
@@ -299,7 +419,7 @@ class FreteReportGenerator:
         rotulo_menor_html = (
             f'<a class="summary-link" id="sumMenorLink"{ancora_menor}>'
             f'<span class="rotulo-longo">Menor frete do lote</span><span class="rotulo-curto" aria-hidden="true">Menor frete</span>'
-            f'<span id="sumMenorPedido">{pedido_menor_txt}</span></a>'
+            f'<span id="sumMenorPedido"{pedido_menor_attr}>{pedido_menor_txt}</span></a>'
         )
 
         html_page = f"""<!DOCTYPE html>
@@ -307,7 +427,7 @@ class FreteReportGenerator:
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Opções de Frete — Correios</title>
+    <title>Frete — Rastreio Correios</title>
     <link rel="stylesheet" href="web/css/main.css?v={versao}">
     <link rel="stylesheet" href="web/css/frete.css?v={versao}">
 </head>
@@ -331,18 +451,20 @@ class FreteReportGenerator:
         <div class="summary" id="resumo" aria-live="polite">
             <div class="summary-card">
                 <div class="summary-number num-blue" id="sumMostrados">{total_pedidos}</div>
-                <div class="summary-label"><span class="rotulo-longo">Pedidos mostrados</span><span class="rotulo-curto" aria-hidden="true">Pedidos</span></div>
+                <div class="summary-label"><span class="rotulo-longo" id="sumMostradosRotulo">{"Pedido mostrado" if total_pedidos == 1 else "Pedidos mostrados"}</span><span class="rotulo-curto" id="sumMostradosCurto" aria-hidden="true">{"Pedido" if total_pedidos == 1 else "Pedidos"}</span></div>
             </div>
             <div class="summary-card">
                 <div class="summary-number num-neutral" id="sumMenor">{_fmt_brl(min(total_menores)) if total_menores else "—"}</div>
                 <div class="summary-label">{rotulo_menor_html}</div>
             </div>
-            <div class="summary-card" id="sumLongoCard"{"" if total_longos else " hidden"}>
+            <div class="summary-card" id="sumLongoCard">
                 <div class="summary-number num-neutral" id="sumLongo">{total_longos}</div>
                 <div class="summary-label"><span class="rotulo-longo">Com prazo acima de 3 dias</span><span class="rotulo-curto" aria-hidden="true">Prazo &gt; 3 dias</span></div>
             </div>
         </div>
 
+        {titulo_html}
+        {aviso_servicos_html}
         {aviso_prazos_html}
         <div class="filter-bar">
             <div class="search-wrapper">
@@ -351,18 +473,19 @@ class FreteReportGenerator:
             </div>
             <div class="filter-group">
                 <label for="valMin">Valor mínimo<span class="so-desk"> do pedido</span> (R$)</label>
-                <input type="number" id="valMin" min="0" step="any" inputmode="decimal" placeholder="Sem mínimo">
+                <input type="number" id="valMin" min="0" step="any" inputmode="decimal" placeholder="Sem mínimo" aria-describedby="valMin-erro">
+                <p class="campo-erro" id="valMin-erro" aria-live="polite"></p>
             </div>
             <div class="filter-group">
                 <label for="valMax">Valor máximo<span class="so-desk"> do pedido</span> (R$)</label>
-                <input type="number" id="valMax" min="0" step="any" inputmode="decimal" placeholder="Sem limite">
+                <input type="number" id="valMax" min="0" step="any" inputmode="decimal" placeholder="Sem limite" aria-describedby="valMax-erro">
+                <p class="campo-erro" id="valMax-erro" aria-live="polite"></p>
             </div>
             <span class="filter-count" id="filterCount" aria-live="polite"></span>
-            <p class="filter-aviso" id="filterAviso" aria-live="polite"></p>
         </div>
 
         <main id="conteudo" tabindex="-1">
-        {cards_html}
+        {corpo_html}
         <div id="filtroVazio" role="status"></div>
         </main>
     </div>
@@ -409,6 +532,9 @@ _ALERT_JS_TEMPLATE = r"""(function() {
     let jaAvisado = false;
     try { jaAvisado = !!localStorage.getItem(cacheKey); } catch (e) { jaAvisado = false; }
     if (jaAvisado) { return; }
+
+    // A página de frete abre já no primeiro pedido com prazo longo (linha da tabela no PC, cartão no celular)
+    const destino = 'opcoes_frete.html' + '#pedido-' + encodeURIComponent(pedidosComPrazo[0]);
 
     const mensagem = pedidosComPrazo.length === 1
         ? "O pedido " + pedidosComPrazo[0] + " tem prazo de entrega acima de 3 dias úteis."
@@ -503,7 +629,7 @@ _ALERT_JS_TEMPLATE = r"""(function() {
     btnFechar.addEventListener('click', fechar);
     btnIr.addEventListener('click', function() {
         marcarComoVisto();
-        window.location.href = 'opcoes_frete.html';
+        window.location.href = destino;
     });
 
     btnWrap.appendChild(btnFechar);
@@ -524,7 +650,7 @@ _ALERT_JS_TEMPLATE = r"""(function() {
                 body: mensagem
             });
             n.onclick = function() {
-                window.location.href = "opcoes_frete.html";
+                window.location.href = destino;
             };
         }
 

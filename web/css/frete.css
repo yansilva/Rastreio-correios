@@ -94,15 +94,16 @@ h1 .icon { width: 0.95em; height: 0.95em; margin-right: 4px; }
 /* Ferramentas do cabeçalho: no celular, o tema fica no canto superior direito (absoluto em .container) */
 .header-tools { position: absolute; top: 0; right: 0; }
 /* Mesmo cabeçalho das outras páginas (ver components.css): a ordem do Tab é título → abas → ferramentas.
-   De 641 a 1099px, o tema fica numa linha abaixo das abas, à direita; a partir de 1100px, na linha das abas.
+   De 641 a 899px, o tema fica numa linha abaixo das abas, à direita; a partir de 900px (31ª crítica), na linha das abas:
+   o botão é o único item do .header-tools desta página, então não precisa dos 1100px das outras páginas.
    A margem de baixo do header desta página é 30px (as outras, 18px): a navegação usa 30px no topo */
-@media (min-width: 641px) and (max-width: 1099px) {
+@media (min-width: 641px) and (max-width: 899px) {
     .container { display: grid; grid-template-columns: minmax(0, 1fr); }
     .container > header { grid-row: 1; grid-column: 1; margin-bottom: 0; }
     .container > .nav-tabs { grid-row: 2; grid-column: 1; margin: 30px 0 0 0; }
     .container > .header-tools { grid-row: 3; grid-column: 1; justify-self: end; position: static; display: flex; margin: 10px 0 16px 0; }
 }
-@media (min-width: 1100px) {
+@media (min-width: 900px) {
     .container { display: grid; grid-template-columns: minmax(0, 1fr); }
     .container > header { grid-row: 1; grid-column: 1; margin-bottom: 0; }
     .container > .nav-tabs { grid-row: 2; grid-column: 1; justify-self: start; width: calc(100% - 400px); margin: 30px 0 16px 0; }
@@ -159,6 +160,7 @@ h1 .icon { width: 0.95em; height: 0.95em; margin-right: 4px; }
 }
 .filter-group {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 10px;
 }
@@ -192,19 +194,6 @@ h1 .icon { width: 0.95em; height: 0.95em; margin-right: 4px; }
     color: var(--color-text-muted);
     font-weight: 600;
 }
-.filter-aviso {
-    flex-basis: 100%;
-    margin: 0;
-    padding: 6px 12px;
-    font-size: 0.875rem;
-    font-weight: 600;
-    color: var(--color-warning-text);
-    background: var(--color-warning-bg);
-    border: 1px solid var(--color-warning-border);
-    border-radius: var(--radius-sm);
-}
-.filter-aviso:empty { display: none; }
-
 /* Busca: mesmo campo do painel (.search-input), na primeira linha da barra de filtros */
 .filter-bar .search-wrapper { position: relative; flex-basis: 100%; }
 .search-icon {
@@ -503,4 +492,113 @@ strong, b { font-weight: 600; }
 /* Link "Menor frete do lote" no celular: area de toque de 44px (bloco no fim do arquivo: o primeiro bloco de 640px e o do titulo) */
 @media (max-width: 640px) {
     .summary-link[href] { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
+}
+
+/* 30ª crítica: título, nota única de serviços, erro por campo e a tabela do PC ------------------------------------------- */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.frete-titulo {
+    margin: 0 0 12px;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--color-text-main);
+    font-variant-numeric: tabular-nums;
+}
+.frete-aviso-servicos {
+    margin: 0 0 12px;
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+}
+.frete-aviso-servicos .icon { width: 16px; height: 16px; margin-right: 4px; }
+.prazos-aviso { margin: 0 0 12px; }
+
+/* Erro nos filtros de valor: texto abaixo do campo, ligado por aria-describedby; o campo ganha aria-invalid */
+.campo-erro {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--color-danger);
+}
+.campo-erro:empty { display: none; }
+.filter-group input[aria-invalid="true"] { border-color: var(--color-danger); }
+
+/* Selo "Melhor opção": mesmo componente dos outros selos */
+.servico-selo-melhor { white-space: nowrap; }
+
+/* Tabela (acima de 640px): uma linha por pedido, uma coluna por serviço que atende algum pedido do lote */
+.table-wrapper {
+    overflow-x: auto;
+    margin-bottom: 24px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+}
+.frete-tabela { width: 100%; border-collapse: collapse; font-size: 0.8125rem; line-height: 1.35; }
+.frete-tabela th, .frete-tabela td {
+    padding: 10px 12px;
+    text-align: left;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--color-border);
+}
+.frete-tabela thead th {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--color-text-muted);
+    background: var(--color-header-bg);
+    white-space: nowrap;
+}
+.frete-tabela tbody tr:last-child th, .frete-tabela tbody tr:last-child td { border-bottom: 0; }
+.frete-tabela tbody tr:hover { background: var(--color-surface-hover); }
+.frete-tabela tbody tr { scroll-margin-top: 16px; }
+/* Destino do link "Menor frete do lote": destaque visível na linha */
+.frete-tabela tbody tr:target, .frete-tabela tbody tr:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+.frete-tabela tbody th { font-weight: 400; }
+.frete-tabela thead th:nth-child(1) { min-width: 170px; }
+.frete-tabela thead th:nth-child(2) { min-width: 150px; }
+.frete-tabela thead th:nth-child(n + 3) { min-width: 130px; }
+.frete-pedido { max-width: 240px; }
+.frete-pedido-linha { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; white-space: nowrap; }
+.frete-pedido .pedido-numero { font-size: 0.875rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.frete-pedido .pedido-valor { font-size: 0.8125rem; font-weight: 400; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.frete-cliente {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--color-text-muted);
+}
+.frete-destino { white-space: nowrap; }
+.frete-cidade, .frete-cep { display: block; }
+.frete-cep { color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.frete-celula-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.frete-preco { font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-text-main); }
+.frete-tabela .servico-prazo { font-size: 0.8125rem; margin-top: 2px; white-space: nowrap; }
+.frete-indisp { color: var(--color-text-muted); }
+
+/* Celular (até 640px): cartões; PC (acima de 640px): tabela. O backend escreve os dois. */
+@media (max-width: 640px) {
+    .table-wrapper { display: none; }
+    .frete-titulo { margin-bottom: 8px; }
+}
+@media (min-width: 641px) {
+    .frete-cartoes { display: none; }
+}
+
+/* Realce do pedido que o link "Menor frete do lote" ou o alerta de prazo apontam (linha no PC, cartão no celular) */
+.frete-tabela tbody tr.is-destacado { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+.pedido-card.is-destacado { box-shadow: 0 0 0 2px var(--color-primary), var(--shadow-md); }
+.pedido-card:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+
+/* 31ª crítica, PC (900px ou mais): busca, valor mínimo e valor máximo na mesma linha, rótulo sobre o campo; o erro do campo
+   aparece abaixo dele. A busca desce 25px (altura do rótulo) para ficar alinhada aos campos sem se mexer quando um erro aparece. */
+@media (min-width: 900px) {
+    .summary { margin-bottom: 20px; }
+    .filter-bar { align-items: flex-start; flex-wrap: nowrap; gap: 16px; padding: 12px 24px; margin-bottom: 16px; }
+    .filter-bar .search-wrapper { flex: 1 1 240px; min-width: 0; margin-top: 25px; }
+    .search-input { height: 44px; }
+    .filter-group { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 4px; flex: 0 0 auto; }
+    .filter-group input { width: 150px; }
+    .filter-group .campo-erro { flex-basis: auto; max-width: 150px; }
+    .filter-count { margin-top: 25px; line-height: 44px; white-space: nowrap; }
 }

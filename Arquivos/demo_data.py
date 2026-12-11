@@ -190,13 +190,22 @@ def _pedidos_de_frete_ficticios() -> list[dict]:
         return {"disponivel": True, "preco": preco, "preco_fmt": f"R$ {preco:.2f}".replace(".", ","),
                 "prazo": prazo, "msg_prazo": None, "erro": None}
 
+    # Casos da página: SEDEX 12 (03140) não atende nenhum pedido (nota única); no 41774 o SEDEX 10 é exceção e sobra um
+    # serviço só (sem selo); 41776 tem serviços diferentes (Mais barato e Mais rápido); 41778 tem a Melhor opção; 41779 empata
+    nao = {"disponivel": False}
     return [
         {"numero": "41774", "situacao": "Aberto", "nome_cliente": "Rafael Moura", "valor": 289.9,
          "cep_destino": "69900000", "destino_label": "Rio Branco/AC",
-         "servicos": {"03220": servico(78.4, 5), "03158": servico(112.9, 4), "03140": {"disponivel": False}}},
+         "servicos": {"03220": servico(78.4, 5), "03158": nao, "03140": nao}},
         {"numero": "41776", "situacao": "Aberto", "nome_cliente": "Sandra Pacheco", "valor": 159.0,
          "cep_destino": "30140071", "destino_label": "Belo Horizonte/MG",
-         "servicos": {"03220": servico(32.5, 2), "03158": servico(48.7, 1), "03140": servico(61.2, 1)}},
+         "servicos": {"03220": servico(32.5, 2), "03158": servico(48.7, 1), "03140": nao}},
+        {"numero": "41778", "situacao": "Aberto", "nome_cliente": "Bruno Tavares", "valor": 412.0,
+         "cep_destino": "22240110", "destino_label": "Rio de Janeiro/RJ",
+         "servicos": {"03220": servico(21.9, 1), "03158": servico(35.4, 2), "03140": nao}},
+        {"numero": "41779", "situacao": "Aberto", "nome_cliente": "Camila Rocha", "valor": 98.5,
+         "cep_destino": "40020000", "destino_label": "Salvador/BA",
+         "servicos": {"03220": servico(27.0, 2), "03158": servico(27.0, 2), "03140": nao}},
     ]
 
 

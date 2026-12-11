@@ -124,6 +124,15 @@ class TestDemonstracaoGeraOsCasos(unittest.TestCase):
         self.assertIn("marcarComoVisto", alerta)
         self.assertIn('data-urgencia="alta"', frete)
 
+    def test_frete_da_demo_tem_os_casos_da_30a_critica(self):
+        frete = Path(self.caminhos["frete"]).read_text(encoding="utf-8")
+        self.assertIn("SEDEX 12 não atende nenhum pedido deste lote", frete)  # nota única
+        self.assertIn("Melhor opção", frete)
+        self.assertIn("Mais barato", frete)
+        self.assertIn("Mais rápido", frete)
+        self.assertIn("Indisponível</span>", frete)  # exceção do pedido 41774 (SEDEX 10)
+        self.assertIn('<h2 class="frete-titulo">4 pedidos em aberto</h2>', frete)
+
     def test_demo_mostra_estados_com_atraso(self):
         html = Path(self.caminhos["entregues"]).read_text(encoding="utf-8")
         secao = html[html.index('<section class="estados-atraso"'):]

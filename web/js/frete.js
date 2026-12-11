@@ -38,17 +38,54 @@ function rotuloPedidos(numeros) {
 function normalizarTexto(texto) {
     return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }
+// Erro de um campo de valor: texto no <p class="campo-erro"> (ligado por aria-describedby) e aria-invalid no campo
+function mostrarErroDeCampo(campo, mensagem) {
+    const aviso = document.getElementById(campo.id + '-erro');
+    if (mensagem) {
+        campo.setAttribute('aria-invalid', 'true');
+    } else {
+        campo.removeAttribute('aria-invalid');
+    }
+    if (aviso) { aviso.textContent = mensagem; }
+}
+function formatarReais(valor) {
+    return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/\s/g, ' ');
+}
+// Linhas da tabela (PC) pelo número do pedido: o cartão (celular) e a linha são filtrados juntos
+function linhasPorPedido() {
+    const mapa = {};
+    document.querySelectorAll('.frete-tabela tbody tr[data-pedido]').forEach(tr => { mapa[tr.getAttribute('data-pedido')] = tr; });
+    return mapa;
+}
 function aplicarFiltros() {
     const termo = normalizarTexto(document.getElementById('busca').value.trim().replace(/^#/, ''));
-    const minVal = parseFloat(document.getElementById('valMin').value) || 0;
-    const maxInput = document.getElementById('valMax').value;
-    const maxVal = maxInput ? parseFloat(maxInput) : Infinity;
-    const aviso = document.getElementById('filterAviso');
+    const campoMin = document.getElementById('valMin');
+    const campoMax = document.getElementById('valMax');
     const vazio = document.getElementById('filtroVazio');
     const countSpan = document.getElementById('filterCount');
 
+    // Valor inválido (negativo ou mínimo acima do máximo): o filtro com problema é ignorado, a lista não fica vazia por um erro de digitação
+    let minVal = parseFloat(campoMin.value);
+    let maxVal = campoMax.value === '' ? NaN : parseFloat(campoMax.value);
+    let erroMin = '';
+    let erroMax = '';
+    let maxInvalidaPorMin = false;
+    if (!isNaN(minVal) && minVal < 0) { erroMin = 'Use um valor de 0 ou mais.'; minVal = NaN; }
+    if (!isNaN(maxVal) && maxVal < 0) { erroMax = 'Use um valor de 0 ou mais.'; maxVal = NaN; }
+    if (!isNaN(minVal) && !isNaN(maxVal) && minVal > maxVal) {
+        erroMax = 'O valor máximo precisa ser maior que o mínimo (' + formatarReais(minVal) + ').';
+        maxInvalidaPorMin = true;
+        maxVal = NaN;
+    }
+    mostrarErroDeCampo(campoMin, erroMin);
+    mostrarErroDeCampo(campoMax, erroMax);
+    if (maxInvalidaPorMin) { campoMin.setAttribute('aria-invalid', 'true'); }
+    const valorMinimo = isNaN(minVal) ? 0 : minVal;
+    const valorMaximo = isNaN(maxVal) ? Infinity : maxVal;
+    const filtraValor = valorMinimo > 0 || valorMaximo !== Infinity;
+
     const cards = document.querySelectorAll('.pedido-card');
-    const invertido = minVal > maxVal;
+    const linhas = linhasPorPedido();
     let visiveis = 0;
     let menor = null;
     let numerosMenor = [];
@@ -61,9 +98,11 @@ function aplicarFiltros() {
         const soNumeros = /^[\d.\-\/\s]+$/.test(termo) && termo.replace(/\D/g, '').length >= 3;
         const casaBusca = !termo || textoCard.includes(termo) ||
             (soNumeros && textoCard.replace(/[.\-\/]/g, '').includes(termo.replace(/[.\-\/\s]/g, '')));
-        // Intervalo invertido: não filtra valor, só avisa
-        if (casaBusca && (invertido || (val >= minVal && val <= maxVal))) {
-            card.style.display = '';
+        const mostra = casaBusca && val >= valorMinimo && val <= valorMaximo;
+        const linha = linhas[card.getAttribute('data-pedido')];
+        card.style.display = mostra ? '' : 'none';
+        if (linha) { linha.style.display = mostra ? '' : 'none'; }
+        if (mostra) {
             visiveis++;
             const m = parseFloat(card.getAttribute('data-menor'));
             if (!isNaN(m)) {
@@ -71,40 +110,54 @@ function aplicarFiltros() {
                 else if (m === menor) { numerosMenor.push(card.getAttribute('data-pedido')); }
             }
             if (card.getAttribute('data-longo') === '1') { longos++; }
-        } else {
-            card.style.display = 'none';
         }
     });
 
-    // Resumo reage ao filtro
+    // Resumo reage ao filtro (sempre com os 3 cartões: sem pedido, "0", "—" e "0")
     document.getElementById('sumMostrados').textContent = visiveis;
-    document.getElementById('sumMenor').textContent = menor === null ? '—'
-        : menor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/\s/g, ' ');
+    // "1 Pedido mostrado" no singular; "0" e "N" no plural
+    const rotuloMostrados = document.getElementById('sumMostradosRotulo');
+    if (rotuloMostrados) { rotuloMostrados.textContent = visiveis === 1 ? 'Pedido mostrado' : 'Pedidos mostrados'; }
+    const rotuloCurto = document.getElementById('sumMostradosCurto');
+    if (rotuloCurto) { rotuloCurto.textContent = visiveis === 1 ? 'Pedido' : 'Pedidos'; }
+    document.getElementById('sumMenor').textContent = menor === null ? '—' : formatarReais(menor);
     const linkMenor = document.getElementById('sumMenorLink');
     const pedidoMenor = document.getElementById('sumMenorPedido');
     if (linkMenor && pedidoMenor) {
+        pedidoMenor.textContent = '';
+        pedidoMenor.removeAttribute('title');
         if (numerosMenor.length) {
             linkMenor.setAttribute('href', '#pedido-' + numerosMenor[0]);
-            pedidoMenor.textContent = ' · ' + rotuloPedidos(numerosMenor);
+            if (numerosMenor.length === 1) {
+                pedidoMenor.textContent = ' \u00b7 ' + rotuloPedidos(numerosMenor);
+            } else {
+                // "6 pedidos" com os números no title e para o leitor de tela
+                const lista = rotuloPedidos(numerosMenor).replace(/^Pedidos /, '');
+                pedidoMenor.setAttribute('title', 'Pedidos ' + lista);
+                pedidoMenor.appendChild(document.createTextNode(' \u00b7 ' + numerosMenor.length + ' pedidos'));
+                const sr = document.createElement('span');
+                sr.className = 'sr-only';
+                sr.textContent = ': ' + lista;
+                pedidoMenor.appendChild(sr);
+            }
         } else {
             linkMenor.removeAttribute('href');
-            pedidoMenor.textContent = '';
         }
     }
     document.getElementById('sumLongo').textContent = longos;
-    const cardLongo = document.getElementById('sumLongoCard');
-    if (cardLongo) { cardLongo.hidden = longos === 0; }
 
-    aviso.textContent = invertido ? 'O mínimo é maior que o máximo.' : '';
-
-    if (termo || ((minVal > 0 || maxInput) && !invertido)) {
+    if (termo || filtraValor) {
         countSpan.textContent = `Mostrando ${visiveis} de ${cards.length}`;
     } else {
         countSpan.textContent = '';
     }
 
+    // Sem nenhuma linha visível a tabela some e aparece o estado vazio
+    const tabela = document.querySelector('.table-wrapper');
+    if (tabela) { tabela.style.display = cards.length > 0 && visiveis === 0 ? 'none' : ''; }
     if (cards.length > 0 && visiveis === 0) {
-        const mensagem = termo ? 'Nenhum pedido encontrado para esta busca.' : 'Nenhum pedido neste intervalo de valor.';
+        // Serve para busca, valor ou os dois juntos
+        const mensagem = 'Nenhum pedido encontrado com estes filtros.';
         vazio.innerHTML = '<div class="empty-state filtro-vazio">' +
             '<p>' + mensagem + '</p>' +
             '<button type="button" class="btn-limpar">Limpar filtro</button>' +
@@ -122,12 +175,40 @@ function limparFiltro() {
     document.getElementById('busca').focus();
 }
 
-// Link "Menor frete do lote": depois da rolagem do navegador, o foco vai para o cartão de destino
-document.getElementById('sumMenorLink').addEventListener('click', function () {
+// Destaque de um pedido (link "Menor frete do lote" e alerta de prazo): a linha da tabela (PC) ou, no celular (linha
+// escondida), o cartão; rola até ele, põe o foco e marca com .is-destacado
+function destacarPedido(numero) {
+    document.querySelectorAll('.is-destacado').forEach(el => el.classList.remove('is-destacado'));
+    const linha = document.getElementById('pedido-' + numero);
+    let alvo = linha;
+    if (!alvo || alvo.offsetParent === null) {
+        const cartoes = document.querySelectorAll('.pedido-card');
+        alvo = Array.prototype.find.call(cartoes, c => c.getAttribute('data-pedido') === numero) || alvo;
+    }
+    if (!alvo || alvo.offsetParent === null) { return false; }
+    alvo.classList.add('is-destacado');
+    alvo.scrollIntoView({ block: 'center' });
+    alvo.focus({ preventScroll: true });
+    return true;
+}
+function numeroDoHash() {
+    const m = /^#pedido-(.+)$/.exec(window.location.hash);
+    if (!m) { return null; }
+    try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; }
+}
+document.getElementById('sumMenorLink').addEventListener('click', function (e) {
     const id = this.getAttribute('href');
-    const alvo = id ? document.querySelector(id) : null;
-    if (alvo) { alvo.focus({ preventScroll: true }); }
+    if (id && destacarPedido(id.replace(/^#pedido-/, ''))) { e.preventDefault(); }
 });
+// Alerta de prazo: opcoes_frete.html#pedido-N abre já no pedido (e vale também se a página já estava aberta)
+window.addEventListener('hashchange', function () {
+    const numero = numeroDoHash();
+    if (numero) { destacarPedido(numero); }
+});
+(function () {
+    const numero = numeroDoHash();
+    if (numero) { destacarPedido(numero); }
+})();
 
 // Atalhos: "/" foca a busca (fora de campos de texto) e Esc limpa a busca
 document.addEventListener('keydown', function (e) {
