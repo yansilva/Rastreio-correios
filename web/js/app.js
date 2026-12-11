@@ -195,12 +195,14 @@ function copiarRastreio(botao) {
     var codigo = botao.getAttribute('data-copy');
     // data-copy-rotulo ("Endereço") troca o texto do toast; sem ele, é o código de rastreio, como sempre
     var rotulo = botao.getAttribute('data-copy-rotulo');
+    // data-copy-toast ("Mensagem copiada", botão "Copiar mensagem"): o texto copiado é longo, então nem o sucesso nem a falha o repetem
+    var avisoDeCopia = botao.getAttribute('data-copy-toast');
     var aoCopiar = function() {
-        showToast(rotulo ? rotulo + ' copiado' : 'Rastreio ' + codigo + ' copiado', 'var(--color-success)', 2000);
+        showToast(avisoDeCopia || (rotulo ? rotulo + ' copiado' : 'Rastreio ' + codigo + ' copiado'), 'var(--color-success)', 2000);
     };
     var aoFalhar = function() {
         // Sem cópia automática: o código fica no toast para ser copiado à mão
-        showToast('Copie manualmente: ' + codigo, 'var(--color-danger)', 5000, 'erro');
+        showToast(avisoDeCopia ? 'Não foi possível copiar a mensagem. Tente de novo.' : 'Copie manualmente: ' + codigo, 'var(--color-danger)', 5000, 'erro');
     };
     if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(codigo).then(aoCopiar, function() {

@@ -382,7 +382,81 @@ Aprovado pelo usuário. Com os primeiros atrasados reais, a página mostrava "Em
   - **Só até 640px:** `.badge-aviso-status` e `.status-aviso-sr` ficam `display: none` acima de 640px, onde o "Último Evento" já mostra o aviso. Até 640px aparecem, e o selo de "Último Evento" (oculto) não é lido duas vezes, porque a célula inteira está oculta.
   - Selo e cor iguais aos da Compacta (roxo, texto "Aviso"); no celular, na mesma linha do selo de status quando couber, quebrando para baixo quando não.
 - **Ações empilhadas só aqui:** no Atrasados, "Copiar rastreio" e "Copiar endereço" ficam um embaixo do outro na coluna Ações (`flex-direction: column; align-items: stretch`, `min-width: 140px`). A regra é escopada a `table:has(td[data-label="Último Evento"])` e nunca vale para a Tabela do Painel, onde as ações ficam numa linha (a regra sem escopo deixava toda linha da Tabela com 97px).
-- **Larguras (desktop):** ver "Tabelas".
+- **Larguras (desktop):** ver "Tabelas" e, a partir da 29ª crítica, o bloco abaixo, que prevalece nesta página.
+
+#### Atrasados: decisões da 29ª crítica (aprovadas pelo usuário em 2026-12-11)
+Foco no PC (1024px ou mais); no celular só precisa caber. O fundo âmbar leve das linhas (`tr.urgencia-*`), o selo de nível ("4 dias · Atenção") e a escala continuam iguais.
+
+- **Largura da página:** só no Atrasados, o contêiner vai até **1280px** (`max-width: 1280px`, com as mesmas margens laterais); as outras páginas continuam com 1040px. Gancho: classe `pagina-atrasados` no `<body>` (backend), e a regra de largura escopada a ela.
+- **Colunas, na ordem:** Pedido · Cliente · Rastreio · Dias · **Prazo dos Correios** · Último Evento · Local · Status (só quando os status se misturam, regra atual) · Ações. **Postagem sai** da tabela em todas as larguras; a data vai no `title` da célula Dias (`title="Postado em 07/12/2026"`) e num `.sr-only` depois do selo (" , postado em 07/12/2026"), para o leitor de tela não perder a informação. No celular, o cartão também deixa de ter Postagem.
+- **Larguras por faixa** (`min-width` nas que quebram; `width: 1%; white-space: nowrap` nas que não quebram):
+
+  | Coluna | 1280–1440px (tabela ~1240px) | 1024–1279px (tabela ~980px) |
+  |---|---|---|
+  | Pedido | nowrap, ~70px | nowrap, ~64px |
+  | Cliente | `min-width: 180px`, até 2 linhas | `min-width: 120px`, até 2 linhas |
+  | Rastreio | nowrap, ~130px | nowrap, ~120px |
+  | Dias | nowrap, ~130px | nowrap, ~125px |
+  | Prazo dos Correios | nowrap, ~110px | nowrap, ~100px |
+  | Último Evento | o resto, `min-width: 220px` | o resto, `min-width: 170px` |
+  | Local | `min-width: 150px` (cidades longas em 1 linha) | sai como coluna: vira 2ª linha do Último Evento (ver abaixo) |
+  | Status | nowrap, `width: 1%` (~110px; antes 142px) | nowrap, `width: 1%` |
+  | Ações | 2 botões empilhados, `width: 1%`, ~170px | idem |
+
+  - **Local entre 1024 e 1279px:** a célula Local vira `.col-secundaria` (fora da tela, presente para o leitor), e o Último Evento ganha uma 2ª linha `<span class="evento-local">Rio de Janeiro/RJ</span>` em 12px, Tinta Discreta. O backend escreve o span sempre; ele fica `display: none` a partir de 1280px (onde a coluna Local aparece) e até 640px (onde o Último Evento é secundário). Assim o espaço vai para Cliente e Último Evento, e a tabela cabe sem rolar em 1024px. Se ainda faltar (Status presente e nomes longos), rola o `.table-wrapper`, nunca a página.
+  - **641–1023px:** continuam as regras da 26ª (sai Último Evento quando há Status; Aviso no Status; Cliente visível), agora sem Postagem.
+  - Linha alvo no PC: 1 linha de texto por célula em 1280px+, exceto Último Evento (até 2) e Cliente (até 2).
+- **Título visível da tabela:** um `h2` acima do `.table-wrapper` (abaixo dos cartões de resumo), no estilo dos títulos da Entregues (16px peso 600, Tinta, margem 0 0 12px):
+  - "**6 pedidos há mais de 3 dias em trânsito · 2 fora do prazo dos Correios**".
+  - Singular: "1 pedido há mais de 3 dias em trânsito"; "· 1 fora do prazo dos Correios"; com zero, "· nenhum fora do prazo dos Correios". Sem data prevista em nenhum, a segunda parte some.
+  - Números em `tabular-nums`. Com a lista vazia, não há título (só o estado vazio "Nada atrasado").
+  - **Subtítulo (`.meta`)**: "Atrasado aqui: mais de 3 dias desde a postagem · Dados de 11/12 10:48" (antes, "Pedidos com mais de 3 dias em trânsito · …", que o título agora já diz).
+  - **Título da aba (`<title>`)**: "Atrasados — Rastreio Correios" (mesmo molde da Entregues, "Entregues — Rastreio Correios"); sai "Mais de 3 Dias".
+- **Coluna "Prazo dos Correios"** (mesma régua da Entregues):
+  - **Data usada:** a primeira data prevista guardada (`historico_entregas.prevista_inicial`), nunca a recalculada. **"Hoje" é a data dos dados** (o momento da consulta que gerou a página), não a hora em que alguém abre a página: a página é estática e não pode mudar de dia sozinha. Conta por dia de calendário.
+  - **Já passou:** selo `.selo-prazo` "+2&nbsp;dias" / "+1&nbsp;dia" (o mesmo componente da Entregues: âmbar de raio 6px com borda, 12px/600).
+  - **Vence hoje:** "vence hoje", 13px, **Tinta** peso 500 (o mais próximo de virar atraso, sem cor de alerta).
+  - **Ainda no prazo:** "vence 12/12", 13px, Tinta Discreta, `tabular-nums`.
+  - **Sem data prevista:** "—" em Tinta Discreta, `aria-hidden`, com `.sr-only` "sem data prevista".
+  - **Marcação** (backend, `_linha_de_atrasado`, tudo escapado):
+    ```html
+    <td role="cell" data-label="Prazo dos Correios">
+      <span class="selo-prazo" title="Previsto para 09/12/2026">+2&nbsp;dias</span><span class="sr-only"> além da data prevista pelos Correios, 09/12/2026</span>
+    </td>
+    <td role="cell" data-label="Prazo dos Correios"><span class="prazo-vence prazo-hoje" title="Previsto para 11/12/2026">vence hoje</span></td>
+    <td role="cell" data-label="Prazo dos Correios"><span class="prazo-vence" title="Previsto para 12/12/2026">vence 12/12</span></td>
+    <td role="cell" data-label="Prazo dos Correios"><span class="prazo-sem" aria-hidden="true">—</span><span class="sr-only">sem data prevista</span></td>
+    ```
+    Cabeçalho `<th scope="col">Prazo dos Correios</th>`. O leitor ouve "Prazo dos Correios, +2 dias além da data prevista pelos Correios, 09/12/2026" ou "vence 12/12". O `title` traz a data completa para o mouse.
+  - O "Fora do prazo" do título conta as linhas com selo `.selo-prazo`.
+  - Convivência com o selo de nível: o nível é pílula (raio cheio, sem borda, "4 dias · Atenção"); o prazo é retângulo com borda e sinal de mais ("+2 dias"), em colunas vizinhas. Mesmo significado (demora), formas diferentes, como na Entregues.
+- **Botão "Copiar mensagem para o cliente":**
+  - **Botão:** `.btn-copy .btn-copy-mensagem`, texto visível "Copiar mensagem", `aria-label="Copiar mensagem para o cliente do pedido #43692"` (contém o texto visível), `data-copy="{mensagem inteira}"`, `data-copy-toast="Mensagem copiada"`. Na coluna Ações, **embaixo** de "Copiar rastreio" (ações já empilhadas nesta página); com retirada, a ordem é Copiar rastreio, Copiar mensagem, Copiar endereço. Mesmo estilo secundário, 32px de altura no PC, 44px no celular, largura igual entre os botões da célula (`align-items: stretch`).
+  - **Ao copiar:** o mesmo fluxo do "Copiar rastreio" (`app.js`, `copiarRastreio`). Muda só o toast: com `data-copy-toast`, o toast de sucesso usa esse texto ("Mensagem copiada", verde, 2 s); a falha mostra "Não foi possível copiar a mensagem. Tente de novo." (erro, até fechar), sem jogar a mensagem inteira no toast. Sem o atributo, tudo continua como hoje. (Não usar `data-copy-rotulo` aqui: daria "Mensagem copiado".)
+  - **Quem monta:** o backend, ao gerar a linha, com os mesmos dados da linha. Texto puro, uma quebra de linha antes de "Rastreio:"; no `data-copy`, a quebra vai como `&#10;`.
+  - **Primeiro nome:** sim, quando der para tirar com segurança. É a 1ª palavra do nome já sem CPF/CNPJ, em caixa de título, **só se** tiver 2 letras ou mais, só letras, e o nome tiver 2 palavras ou mais e não estiver todo em maiúsculas (nome todo em maiúsculas costuma ser empresa). Senão, a saudação é só "Olá!". A mensagem é copiada e o operador pode editar antes de enviar.
+  - **Textos exatos** (exemplos com nome e dados inventados; `{…}` = campo; cidade em caixa de título com `caixa_de_titulo`; o último evento como veio dos Correios):
+    - **Atrasou** (passou da data prevista):
+      > Olá, Ana! Seu pedido #41234 está com os Correios e passou 2 dias da data prevista de entrega (09/12). Último registro: Objeto em transferência - por favor aguarde (Rio de Janeiro/RJ). Já estamos acompanhando com os Correios e avisamos assim que houver novidade.
+      > Rastreio: AE123456789BR
+
+      Singular: "passou 1 dia da data prevista".
+    - **Ainda no prazo** (inclui "vence hoje"):
+      > Olá, Ana! Seu pedido #41234 está a caminho com os Correios, com entrega prevista até 12/12. Último registro: Objeto em transferência - por favor aguarde (Rio de Janeiro/RJ). Qualquer novidade, avisamos.
+      > Rastreio: AE123456789BR
+
+      No dia: "com entrega prevista para hoje (11/12)".
+    - **Sem data prevista:**
+      > Olá, Ana! Seu pedido #41234 está a caminho com os Correios. Último registro: Objeto em transferência - por favor aguarde (Rio de Janeiro/RJ). Estamos acompanhando e avisamos assim que houver novidade.
+      > Rastreio: AE123456789BR
+    - **Aguardando retirada** (status `aguardando_retirada`; vale antes das três acima):
+      > Olá, Ana! Seu pedido #41234 chegou e está esperando por você para retirada nos Correios: Agência dos Correios, Centro, Campinas/SP. Leve um documento com foto e o código de rastreio.
+      > Rastreio: AE123456789BR
+
+      Com endereço completo, o trecho depois de "Correios:" é a forma curta + logradouro: "{nome do local}, {logradouro, número}, {bairro}, {Cidade/UF}". Sem endereço guardado: "…para retirada na agência dos Correios indicada no rastreio."
+    - **Saiu para entrega:** usa o texto do prazo correspondente (atrasou ou no prazo), e o último registro já diz "Objeto saiu para entrega ao destinatário".
+    - Sem nome: "Olá!" no lugar de "Olá, Ana!". Sem local no evento: some o " (Cidade/UF)".
+  - **Celular:** os botões ficam um embaixo do outro, na largura do cartão, com 44px; "Copiar mensagem" cabe numa linha em 360px.
 
 ### Endereço de retirada (`.order-retirada`, definido em 2026-12-05)
 Aprovado pelo usuário. Os Correios mandam no evento LDI o endereço da agência, e hoje o cartão mostra só "CAMPINAS/SP" no histórico. O operador precisa do endereço completo para passar ao cliente.

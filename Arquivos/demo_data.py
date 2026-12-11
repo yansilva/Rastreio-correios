@@ -207,15 +207,22 @@ def _gravar_dados_ficticios(pasta: str, agora: datetime) -> None:
         escritor.writerow(["Número do Pedido no Tiny", "Situação", "Código de Rastreio", "Cliente"])
         for pedido, rastreio, cliente, situacao, _ in PEDIDOS:
             escritor.writerow([pedido, situacao, rastreio, cliente])
-    prevista = (agora + timedelta(days=3)).replace(hour=23, minute=59, second=59, microsecond=0).isoformat()
-    objetos = {
-        rastreio: {
-            "dtPrevista": prevista,
+    def prevista_em(dias: int) -> str:
+        return (agora + timedelta(days=dias)).replace(hour=23, minute=59, second=59, microsecond=0).isoformat()
+
+    # Os quatro casos da coluna "Prazo dos Correios" em Atrasados: passou 2 dias (41732), vence hoje (41738),
+    # sem data prevista (41741); os demais ainda estão no prazo (previsto para daqui a 3 dias)
+    prevista_por_pedido = {"41732": prevista_em(-2), "41738": prevista_em(0), "41741": None}
+    objetos = {}
+    for pedido, rastreio, _, _, eventos in PEDIDOS:
+        objeto = {
             "tipoPostal": {"categoria": "SEDEX", "sigla": "AE"},
             "eventos": [_evento_api(agora, ev) for ev in eventos],
         }
-        for _, rastreio, _, _, eventos in PEDIDOS
-    }
+        prevista = prevista_por_pedido.get(pedido, prevista_em(3))
+        if prevista:
+            objeto["dtPrevista"] = prevista
+        objetos[rastreio] = objeto
     salvar_cache(os.path.join(pasta, consulta_correios.CACHE_ARQUIVO), objetos, agora)
     _gravar_historico_demo(pasta, agora)
 

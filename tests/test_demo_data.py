@@ -155,7 +155,8 @@ class TestDemonstracaoGeraOsCasos(unittest.TestCase):
         for chave in ("relatorio", "atrasados", "entregues", "frete"):
             with self.subTest(pagina=chave):
                 html = Path(self.caminhos[chave]).read_text(encoding="utf-8")
-                self.assertEqual(html.count('<body data-demo="1">'), 1)
+                # Sem o ">" final: o Atrasados também leva class="pagina-atrasados" no body
+                self.assertEqual(html.count('<body data-demo="1"'), 1)
                 self.assertEqual(len(re.findall(r"<body[\s>]", html)), 1)
 
     def test_nao_deixa_arquivo_temporario_na_saida(self):

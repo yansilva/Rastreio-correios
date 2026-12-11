@@ -3331,7 +3331,7 @@ b,
     }
 }
 
-/* Atrasados entre 641 e 1023px (DESIGN.md, 26ª crítica): Postagem e Local saem da tela (como no celular); código, data, número,
+/* Atrasados entre 641 e 1023px (DESIGN.md, 26ª crítica): o Local sai da tela (como no celular); código, data, número,
    selo e botão não quebram; só texto livre (Cliente, Último Evento) quebra. Último Evento tem no mínimo 160px e Cliente 100px
    (o DESIGN pede 220 e 140, o que rolaria o contêiner em 768px: aqui a tabela ainda cabe sem rolagem lateral). */
 @media (min-width: 641px) and (max-width: 1023px) {
@@ -3353,12 +3353,13 @@ b,
         -webkit-line-clamp: unset;
     }
 
+    /* Com a coluna Prazo dos Correios (29ª crítica) os mínimos caem para 125 e 90px: sem isso a tabela de hoje rola 41px em 768px */
     .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Último Evento"] {
-        min-width: 160px;
+        min-width: 125px;
     }
 
     .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Cliente"] {
-        min-width: 100px;
+        min-width: 90px;
     }
 
     .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Status"] .badge {
@@ -3367,11 +3368,8 @@ b,
     }
 
     /* O cabeçalho não tem data-label: a posição vem do nth-child, com ou sem a coluna Cliente */
-    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Postagem"],
     .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Local"],
-    .table-wrapper table:has(td[data-label="Cliente"]):has(td[data-label="Último Evento"]) thead th:nth-child(4),
     .table-wrapper table:has(td[data-label="Cliente"]):has(td[data-label="Último Evento"]) thead th:nth-child(7),
-    .table-wrapper table:not(:has(td[data-label="Cliente"])):has(td[data-label="Último Evento"]) thead th:nth-child(3),
     .table-wrapper table:not(:has(td[data-label="Cliente"])):has(td[data-label="Último Evento"]) thead th:nth-child(6) {
         display: none;
     }
@@ -3401,8 +3399,9 @@ b,
     .table-wrapper table:has(td[data-label="Último Evento"]) tbody td[data-label="Dias"] { grid-column: 2; grid-row: 1; }
     .table-wrapper table:has(td[data-label="Último Evento"]) tbody td[data-label="Cliente"] { grid-column: 1 / -1; grid-row: 2; }
     .table-wrapper table:has(td[data-label="Último Evento"]) tbody td[data-label="Rastreio"] { grid-column: 1; grid-row: 3; }
-    .table-wrapper table:has(td[data-label="Último Evento"]) tbody td[data-label="Status"] { grid-column: 2; grid-row: 3; }
-    .table-wrapper table:has(td[data-label="Último Evento"]) tbody td[data-label="Ações"] { grid-column: 1 / -1; grid-row: 4; }
+    .table-wrapper table:has(td[data-label="Último Evento"]) tbody td[data-label="Prazo dos Correios"] { grid-column: 2; grid-row: 3; }
+    .table-wrapper table:has(td[data-label="Último Evento"]) tbody td[data-label="Status"] { grid-column: 1 / -1; grid-row: 4; }
+    .table-wrapper table:has(td[data-label="Último Evento"]) tbody td[data-label="Ações"] { grid-column: 1 / -1; grid-row: 5; }
 }
 
 /* Compacta no desktop: selo, idade e botão ficam numa linha; a linha de atraso, o "Aviso" e o resto empilham logo abaixo do selo.
@@ -3527,32 +3526,6 @@ b,
     }
 }
 
-/* Atrasados COM a coluna Status (só aparece quando os status se misturam), 27ª rodada (F2). Nenhuma rolagem lateral no desktop:
-   Local fica com 100px (não 48px e 5 linhas), Último Evento com 180px e Cliente com 96px; de 1024 a 1099px a Postagem sai;
-   de 641 a 1023px o Cliente também sai da tela (sr-only, o leitor de tela continua lendo) e o Último Evento cai para 125px. */
-@media (min-width: 1024px) {
-    .table-wrapper table:has(td[data-label="Status"]):has(td[data-label="Último Evento"]) td[data-label="Local"] {
-        min-width: 100px;
-        max-width: 100px;
-    }
-
-    .table-wrapper table:has(td[data-label="Status"]):has(td[data-label="Último Evento"]) td[data-label="Último Evento"] {
-        min-width: 180px;
-    }
-
-    .table-wrapper table:has(td[data-label="Status"]):has(td[data-label="Último Evento"]) td[data-label="Cliente"] {
-        min-width: 96px;
-    }
-}
-
-@media (min-width: 1024px) and (max-width: 1099px) {
-    .table-wrapper table:has(td[data-label="Status"]):has(td[data-label="Último Evento"]) td[data-label="Postagem"],
-    .table-wrapper table:has(td[data-label="Cliente"]):has(td[data-label="Status"]):has(td[data-label="Último Evento"]) thead th:nth-child(4),
-    .table-wrapper table:not(:has(td[data-label="Cliente"])):has(td[data-label="Status"]):has(td[data-label="Último Evento"]) thead th:nth-child(3) {
-        display: none;
-    }
-}
-
 @media (min-width: 641px) and (max-width: 1023px) {
     /* Com Status, aqui sai o Último Evento (e não o Cliente, que o operador usa para avisar o cliente): sr-only, como no celular.
        O Cliente fica com mínimo de 100px (76px abaixo de 768px). Se ainda faltar espaço, rola o contêiner. */
@@ -3595,6 +3568,134 @@ b,
 @media (min-width: 641px) and (max-width: 767px) {
     .table-wrapper table:has(td[data-label="Status"]):has(td[data-label="Último Evento"]) td[data-label="Cliente"] {
         min-width: 76px;
+    }
+}
+
+/* Celular: os botões da célula Ações (44px) ficam um embaixo do outro, todos com a largura do maior */
+@media (max-width: 640px) {
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Ações"] {
+        display: grid;
+        grid-template-columns: max-content;
+        justify-content: start;
+    }
+}
+
+/* Atrasados, 29ª crítica (DESIGN.md): só esta página abre até 1280px (body.pagina-atrasados); as outras ficam em 1040px */
+body.pagina-atrasados .container {
+    max-width: 1280px;
+}
+
+.atrasados-titulo {
+    margin: 0 0 12px;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--color-text-main);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Coluna "Prazo dos Correios": o selo "+2 dias" é o mesmo do Entregues (.selo-prazo); "vence ..." é texto simples */
+.prazo-vence {
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.prazo-vence.prazo-hoje {
+    font-weight: 500;
+    color: var(--color-text-main);
+}
+
+/* Local na segunda linha do Último Evento: só entre 641 e 1279px, onde a coluna Local não cabe */
+.evento-local {
+    display: none;
+}
+
+@media (min-width: 641px) and (max-width: 1279px) {
+    .table-wrapper table:has(td[data-label="Último Evento"]) .evento-local {
+        display: block;
+        margin-top: 2px;
+        font-size: 0.75rem;
+        color: var(--color-text-muted);
+    }
+}
+
+@media (min-width: 641px) {
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Dias"],
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Prazo dos Correios"],
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Rastreio"] {
+        white-space: nowrap;
+    }
+
+    /* Três botões empilhados, 32px no PC, todos com a mesma largura */
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Ações"] .btn-copy {
+        min-height: 32px;
+        padding: 4px 10px;
+        min-width: 0;
+    }
+
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Ações"] {
+        width: 1%;
+        white-space: nowrap;
+    }
+
+    /* Status do tamanho do selo mais largo (nowrap); a forma curta da retirada quebra dentro dessa largura */
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Status"] {
+        width: 1%;
+        max-width: none;
+    }
+}
+
+/* Até 1365px (1280 de janela menos a barra de rolagem e o respiro) o espaço entre colunas cai de 16 para 12px: com Status e
+   os três botões, a tabela mais larga ainda cabe sem rolagem lateral */
+@media (min-width: 1024px) and (max-width: 1365px) {
+    .table-wrapper table:has(td[data-label="Último Evento"]) th,
+    .table-wrapper table:has(td[data-label="Último Evento"]) td {
+        padding-left: 6px;
+        padding-right: 6px;
+    }
+}
+
+/* 1280px ou mais: tudo cabe sem rolagem; Cliente (até 2 linhas) e Último Evento recebem a sobra */
+@media (min-width: 1280px) {
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Cliente"] {
+        min-width: 180px;
+        max-width: 260px;
+    }
+
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Último Evento"] {
+        min-width: 220px;
+    }
+
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Local"] {
+        min-width: 150px;
+        max-width: none;
+    }
+}
+
+/* 1024 a 1279px: o Local sai da tela (continua legível por leitor de tela) e vai para a 2ª linha do Último Evento */
+@media (min-width: 1024px) and (max-width: 1279px) {
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Cliente"] {
+        min-width: 120px;
+        max-width: 200px;
+    }
+
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Último Evento"] {
+        min-width: 170px;
+    }
+
+    .table-wrapper table:has(td[data-label="Último Evento"]) td[data-label="Local"],
+    .table-wrapper table:has(td[data-label="Cliente"]):has(td[data-label="Último Evento"]) thead th:nth-child(7),
+    .table-wrapper table:not(:has(td[data-label="Cliente"])):has(td[data-label="Último Evento"]) thead th:nth-child(6) {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        min-width: 0;
+        padding: 0;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+        border: 0;
     }
 }
 

@@ -2,7 +2,7 @@ import csv
 import os
 import sys
 import time
-from datetime import datetime
+from datetime import date, datetime
 from html import escape
 
 import requests
@@ -46,6 +46,12 @@ from correios.cards import (
 )
 from correios.exceptions import CorreiosAuthError, CorreiosError
 from correios.icons import ICON_SPRITE
+from correios.mensagem_cliente import (
+    botao_copiar_mensagem,
+    montar_mensagem,
+    prazo_html,
+    situacao_do_prazo,
+)
 from correios.models import EventoRastreio
 from correios.navegacao import ferramentas_html, nav_html, nivel_urgencia, salvar_contagem_atrasados
 from correios.nomes import nome_para_exibir
@@ -225,8 +231,11 @@ def _status_do_atrasado(objeto, status_do_atraso: str) -> str:
     return status_do_atraso
 
 
-def _linha_de_atrasado(item: dict, tem_cliente: bool, tem_status: bool) -> str:
-    """Linha da tabela de atrasados. Tudo que vem do Tiny e dos Correios sai escapado."""
+def _linha_de_atrasado(item: dict, tem_cliente: bool, tem_status: bool, hoje: date | None = None) -> str:
+    """Linha da tabela de atrasados. Tudo que vem do Tiny e dos Correios sai escapado.
+
+    `hoje` é a data dos dados (nunca o relógio): sem ela, o prazo dos Correios fica sem data.
+    """
     dias = item["dias_transito"]
     # A cor de urgência vai no badge de dias; o rótulo (Crítico, Alto, Atenção) fica no próprio texto
     urgencia_class, urgencia_rotulo = urgencia_atraso(dias)
@@ -265,17 +274,32 @@ def _linha_de_atrasado(item: dict, tem_cliente: bool, tem_status: bool) -> str:
             )
         else:
             aviso_html = f'<span class="order-aviso-texto">{escape(aviso_txt)}</span>'
+    # Prazo dos Correios: a primeira data prevista que o painel guardou, contra a data dos dados
+    prazo = situacao_do_prazo(item.get("dt_prevista") if hoje else None, hoje or date.min)
+    mensagem = montar_mensagem(
+        cliente=item.get("cliente", ""),
+        pedido=str(item["pedido"]),
+        rastreio=str(item["rastreio"]),
+        ultimo_evento=str(item["ultimo_evento"]),
+        ultimo_local=str(item["ultimo_local"]),
+        prazo=prazo,
+        retirada_local=local_retirada,
+        em_retirada=em_retirada,
+    )
+    # A data da postagem saiu da tabela: vai no title e no texto só para o leitor de tela, junto dos dias
+    postagem = escape(str(item["data_postagem"]), quote=True)
+    local_evento = escape(str(item["ultimo_local"]))
     return f"""
             <tr class="{urgencia_class}"{attr_aviso}>
                 <td data-label="Pedido"><strong>#{escape(str(item["pedido"]))}</strong></td>
                 {td_cliente}
                 <td data-label="Rastreio"><code>{escape(str(item["rastreio"]))}</code></td>
-                <td data-label="Postagem" class="col-secundaria">{escape(str(item["data_postagem"]))}</td>
-                <td data-label="Dias"><span class="dias-badge {urgencia_class}">{dias} dias · {urgencia_rotulo}</span></td>
-                <td data-label="Último Evento" class="col-secundaria" title="{evento_completo}"><span class="evento-texto">{escape(str(item["ultimo_evento"]))}</span>{aviso_html}</td>
+                <td data-label="Dias" title="Postado em {postagem}"><span class="dias-badge {urgencia_class}">{dias} dias · {urgencia_rotulo}</span><span class="sr-only">, postado em {postagem}</span></td>
+                <td data-label="Prazo dos Correios">{prazo_html(prazo)}</td>
+                <td data-label="Último Evento" class="col-secundaria" title="{evento_completo}"><span class="evento-texto">{escape(str(item["ultimo_evento"]))}</span>{aviso_html}<span class="evento-local" aria-hidden="true">{local_evento}</span></td>
                 <td data-label="Local" class="col-secundaria">{escape(str(item["ultimo_local"]))}</td>
                 {td_status}
-                <td data-label="Ações"><button type="button" class="btn-copy" data-copy="{escape(str(item["rastreio"]), quote=True)}" aria-label="Copiar rastreio {escape(str(item["rastreio"]), quote=True)}">Copiar rastreio</button>{botao_copiar_endereco(local_retirada)}</td>
+                <td data-label="Ações"><button type="button" class="btn-copy" data-copy="{escape(str(item["rastreio"]), quote=True)}" aria-label="Copiar rastreio {escape(str(item["rastreio"]), quote=True)}">Copiar rastreio</button>{botao_copiar_mensagem(mensagem, str(item["pedido"]))}{botao_copiar_endereco(local_retirada)}</td>
             </tr>
             """
 
@@ -298,10 +322,17 @@ def montar_pagina_atrasados(atrasados_data: list[dict], momento_dados: datetime)
     # A coluna Status só aparece quando há mistura de status (hoje todos são "Em trânsito")
     tem_status = len({x["status"] for x in atrasados_data}) > 1
     th_status = '<th scope="col">Status</th>' if tem_status else ""
-    rows_html = "".join(_linha_de_atrasado(item, tem_cliente, tem_status) for item in atrasados_data)
+    hoje = momento_dados.date()
+    rows_html = "".join(_linha_de_atrasado(item, tem_cliente, tem_status, hoje) for item in atrasados_data)
+    prazos = [situacao_do_prazo(item.get("dt_prevista"), hoje).tipo for item in atrasados_data]
+    fora_do_prazo = prazos.count("atrasou")
+    titulo_tabela = f"{total_atrasados} {'pedido há' if total_atrasados == 1 else 'pedidos há'} mais de 3 dias em trânsito"
+    if prazos and any(p != "sem_data" for p in prazos):
+        titulo_tabela += f" · {fora_do_prazo or 'nenhum'} fora do prazo dos Correios"
 
     if total_atrasados > 0:
         tabela_conteudo = f"""
+        <h2 class="atrasados-titulo">{titulo_tabela}</h2>
         <div class="table-wrapper">
             <table>
                 <caption class="sr-only">Pedidos com mais de 3 dias em trânsito</caption>
@@ -310,8 +341,8 @@ def montar_pagina_atrasados(atrasados_data: list[dict], momento_dados: datetime)
                         <th scope="col">Pedido</th>
                         {th_cliente}
                         <th scope="col">Rastreio</th>
-                        <th scope="col" class="col-secundaria">Postagem</th>
                         <th scope="col">Dias</th>
+                        <th scope="col">Prazo dos Correios</th>
                         <th scope="col" class="col-secundaria">Último Evento</th>
                         <th scope="col" class="col-secundaria">Local</th>
                         {th_status}
@@ -364,18 +395,18 @@ def montar_pagina_atrasados(atrasados_data: list[dict], momento_dados: datetime)
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pedidos Atrasados — Mais de 3 Dias</title>
+    <title>Atrasados — Rastreio Correios</title>
     <link rel="stylesheet" href="web/css/main.css?v={versao_cache}">
     <link rel="stylesheet" href="web/css/components.css?v={versao_cache}">
 </head>
-<body>
+<body class="pagina-atrasados">
     {ICON_SPRITE}
     <a class="skip-link" href="#conteudo">Pular para os pedidos</a>
     <div class="container">
         <header>
             <div class="header-main">
                 <h1><svg class="icon icon-clock" aria-hidden="true" focusable="false"><use href="#i-clock"></use></svg> Pedidos Atrasados</h1>
-                <div class="meta">Pedidos com mais de 3 dias em trânsito · Dados de {data_curta_atrasados}</div>
+                <div class="meta">Atrasado aqui: mais de 3 dias desde a postagem · Dados de {data_curta_atrasados}</div>
             </div>
         </header>
         {nav_html('atrasados', total_atrasados, nivel_urgencia(max((i["dias_transito"] for i in atrasados_data), default=0)))}
@@ -659,6 +690,7 @@ def processar(usar_cache=False, pasta_dados=None, pasta_saida=None):
                         "ultimo_evento": atraso.ultimo_evento,
                         "ultimo_local": atraso.ultimo_local,
                         "status": _status_do_atrasado(obj_classificado, atraso.status),
+                        "dt_prevista": prevista,
                         "aviso": aviso,
                         "retirada_local": obj_classificado.retirada_local,
                     }
