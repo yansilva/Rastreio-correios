@@ -128,7 +128,8 @@ class TestDemonstracaoGeraOsCasos(unittest.TestCase):
         html = Path(self.caminhos["entregues"]).read_text(encoding="utf-8")
         secao = html[html.index('<section class="estados-atraso"'):]
         self.assertIn('<strong>BA</strong> <span class="selo-recorrente">Recorrente</span>', secao)
-        self.assertIn("<strong>MG</strong>", secao)
+        # MG está na tabela, mas sem negrito: só os recorrentes ganham o destaque
+        self.assertIn('data-label="Estado">MG</td>', secao)
         self.assertIn("Poucas entregas para avaliar: PE (2)", secao)
 
     def test_numeros_dos_estados_da_demo(self):

@@ -547,8 +547,11 @@ Modelo: o vazio do Frete, o melhor da 26ª crítica. Substitui o vazio antigo, q
 ### Página Entregues (`entregues_semana.html`)
 - Semana atual e anterior do histórico local (`Arquivos/entregas_historico.json`, fora do git), gerada por `Arquivos/correios/pagina_entregues.py`.
 - **Seletor de semana (`.entregues-seletor`):** controle segmentado da Visão, com os mesmos raios (8px no contêiner e 6px no segmento); o intervalo "(dd/mm–dd/mm)" não quebra.
-- **Resumo:** três cartões (total, média de dias, mais demorado). O rótulo do mais demorado quebra depois de "Mais demorado"; só "10,0&nbsp;dias" fica junto.
-- **Lista:** tabela com Pedido, Cliente, Rastreio (mono, com "Copiar rastreio"), Cidade, Postado em, Entregue em e Dias. No celular vira cartões, com Cidade e Postado em ocultos na tela e presentes para o leitor de tela.
+- **Título da semana visível (28ª crítica, aprovado pelo usuário em 2026-12-11):** o `h2` "Entregas desta semana (07/12–13/12)" / "Entregas da semana anterior (30/11–06/12)" deixa de ser `.sr-only` e aparece acima dos três cartões de cada semana, no mesmo estilo de "Estados com atraso recorrente" (16px peso 600, Tinta, margem 0 0 12px). Motivo: depois da seção de estados, a página passava direto ao seletor e as entregas ficavam sem título. O seletor continua acima dos títulos; troca de semana troca o título junto com o painel.
+- **Duas medidas de tempo, rótulos que não se confundem:** na seção de estados, "Atraso médio" é contra a data prevista dos Correios; na semana, os dias são do envio à entrega. Por isso, na semana: cartão "Média de dias até a entrega" (antes "Média de dias") e coluna "Dias até entregar" (antes "Dias"; o `data-label` acompanha).
+- **"dia" ou "dias":** singular abaixo de 2, plural a partir de 2, em toda a página (seção de estados, cartão "Mais demorado" e coluna da semana): "1,0 dia", "1,5 dia", "2,0 dias". O número e a palavra ficam juntos com `&nbsp;`.
+- **Resumo:** três cartões (total, média de dias até a entrega, mais demorado). O rótulo do mais demorado quebra depois de "Mais demorado"; só "10,0&nbsp;dias" fica junto.
+- **Lista:** tabela com Pedido, Cliente, Rastreio (mono, com "Copiar rastreio"), Cidade, Postado em, Entregue em e Dias até entregar. No celular vira cartões, com Cidade e Postado em ocultos na tela e presentes para o leitor de tela.
 - **Dias:** acima de 7 dias, `.dias-badge.urgencia-baixa` (âmbar, decisão do usuário).
 - **Semana vazia:** só o estado vazio.
 
@@ -562,7 +565,7 @@ Plano: `docs/superpowers/plans/2026-12-10-atraso-por-estado.md`, Tarefa 7 (marca
   - Números: `tabular-nums`, alinhados à direita em Entregas, Fora do prazo e Atraso médio (Estado à esquerda). "2,1&nbsp;dias" não quebra.
 - **Linha recorrente e selo "Recorrente" (família âmbar, a do atraso):**
   - Um significado por cor: no painel, âmbar/laranja/vermelho são a escala de atraso. "Recorrente" quer dizer atraso que se repete, então usa o âmbar (`--color-warning-*`), o degrau mais baixo da escala: chama atenção sem dizer "crítico". Não usar vermelho (urgência de um pedido), roxo (aviso dos Correios), azul (status/ação) nem verde.
-  - `tr.estado-recorrente`: barra de 3px à esquerda na primeira célula (`box-shadow: inset 3px 0 0 var(--color-warning)`) e a UF em `<strong>` (peso 700). Sem fundo tingido na linha: o fundo fica para o selo, e a linha continua legível no hover (Superfície 2).
+  - `tr.estado-recorrente`: barra de 3px à esquerda na primeira célula (`box-shadow: inset 3px 0 0 var(--color-warning)`) e a UF em `<strong>` (peso 700). **Negrito só nos recorrentes** (28ª crítica): nas outras linhas a UF fica em peso 400, sem `<strong>`, para o negrito somar ao selo e à barra em vez de valer para todos. Sem fundo tingido na linha: o fundo fica para o selo, e a linha continua legível no hover (Superfície 2).
   - `span.selo-recorrente`: selo como os outros (`.badge`): 12px peso 600, 2×8px, raio de 6px (`--radius-sm`), fundo `--color-warning-bg`, texto `--color-warning-text`, borda 1px `--color-warning-border`, `white-space: nowrap`, 6px à esquerda da UF. Sem bolinha e sem ícone.
   - Contraste medido (AA, 4,5:1):
     - Claro: texto #92400e sobre #fef3c7 = 6,37:1. Barra #b45309 sobre branco = 5,02:1 (não precisa de 3:1 por ser decorativa, mas passa).
@@ -585,7 +588,7 @@ Plano: `docs/superpowers/plans/2026-12-10-atraso-por-estado.md`, Tarefa 7 (marca
     ```
     `section`, `h2`, `p.estados-meta`, a tabela e os textos das notas não mudam; as notas só mudam de lugar.
   - **Frase principal (`.estados-resumo-principal`):**
-    - 2 ou mais: "N estados com atraso recorrente: RJ e DF"; com 3 ou mais, vírgulas e "e" antes do último ("RJ, DF e SC"). Ordem igual à da tabela. Cada UF em `<strong>`, escapada.
+    - 2 ou mais: "N estados com atraso recorrente: RJ e DF"; com 3 ou mais, vírgulas e "e" antes do último ("RJ, DF e SC"). Ordem igual à da tabela. Cada UF em `<strong>`, escapada. Entre o "e" e a última UF vai `&nbsp;` ("RJ e&nbsp;DF"), para a última UF nunca ficar sozinha na linha (em 1024px, com o resumo em 260px, quebrava em "RJ / e DF").
     - 1: "1 estado com atraso recorrente: RJ".
     - 0: "Nenhum estado com atraso recorrente nos últimos 90 dias." Se algum estado avaliado tiver entregas fora do prazo, segue, na mesma linha: " Ainda há entregas fora do prazo; veja a tabela." Tom neutro: sem verde, sem ícone de check.
   - **Regra (`.estados-regra`):** "Um estado é recorrente quando tem, nos últimos {JANELA_DIAS} dias, {MINIMO_ENTREGAS} ou mais entregas, {MINIMO_ATRASADAS} ou mais fora do prazo e pelo menos {PERCENTUAL_MINIMO}% fora do prazo." Montada com as constantes de `Arquivos/correios/atraso_estados.py`, nunca com números escritos no texto.
@@ -606,6 +609,7 @@ Plano: `docs/superpowers/plans/2026-12-10-atraso-por-estado.md`, Tarefa 7 (marca
 - **Por largura:**
   - **641px ou mais:** tabela de 4 colunas, largura máxima 640px, à esquerda da seção. Linha de 44px.
   - **Até 640px:** cada `tr` vira um cartão como na tabela da semana (`thead` oculto para a tela e mantido para o leitor; `td::before` com o `data-label` em 12px/600 Tinta Discreta). Cartão em grade de 2 colunas: Estado (com o selo) ocupa a linha toda em cima; Entregas, Fora do prazo e Atraso médio embaixo, em 3 colunas iguais de rótulo sobre valor. Separação entre cartões por divisória de 1px `--color-border`; a barra âmbar de 3px fica na borda esquerda do cartão recorrente.
+  - **Para depois (celular, 2026-12-11):** em 360px a seção ocupa ~968px antes das entregas da semana. A recomendação do designer é mostrar no celular só o resumo e os recorrentes, com "Ver todos os estados" para abrir o resto. O usuário adiou: por enquanto o foco é o navegador do PC, e no celular nada muda.
   - **360px:** nada de rolagem lateral; os três números cabem em 3 colunas (≈100px cada); o selo nunca quebra e desce para baixo da UF se faltar espaço.
 - **Leitor de tela:** a `section` é anunciada pelo título "Estados com atraso recorrente" (`aria-labelledby`); a tabela pelo `caption` (`.sr-only`, "Entregas fora do prazo por estado, últimos 90 dias"); "Recorrente" é texto do selo, lido junto da UF ("DF Recorrente"), sem `aria-label` nem `title`. Cor e barra não carregam informação sozinhas. Os `role` explícitos da marcação ficam: eles mantêm a semântica de tabela quando o CSS muda o `display` no celular.
 - **Tema:** tudo por token; nenhum valor de cor fixo.

@@ -61,9 +61,9 @@ class TestMaisDemoradoSemQuebra(unittest.TestCase):
         historico = _historico(_item("9001", "2026-11-11T10:00:00", postado_em="2026-11-09T12:24:00"))
         html = montar_html_entregues(historico, AGORA, dados_em=AGORA)
         # Mesa Limpa: número e "dias" juntos; a quebra pode vir depois de "Mais demorado"
-        self.assertIn("Mais demorado · 1,9&nbsp;dias", html)
+        self.assertIn("Mais demorado · 1,9&nbsp;dia", html)
         self.assertNotIn("&nbsp;·&nbsp;", html)
-        self.assertIn("1,9&nbsp;dias</td>", html)
+        self.assertIn("1,9&nbsp;dia</td>", html)
 
     def test_intervalo_do_seletor_fica_numa_linha(self):
         html = montar_html_entregues(_historico(), AGORA, dados_em=AGORA)
@@ -112,7 +112,7 @@ class TestPaginaEntregues(unittest.TestCase):
         historico = _historico(_item("2001", "2026-11-11T10:00:00", postado_em=None))
         html = montar_html_entregues(historico, AGORA, dados_em=AGORA)
         tabela = _tabela_atual(html)
-        self.assertIn('data-label="Dias">—</td>', tabela)
+        self.assertIn('data-label="Dias até entregar">—</td>', tabela)
         # Sem postagem, a média também fica de fora: o cartão mostra traço
         self.assertIn('<div class="summary-number">—</div>', html)
 
@@ -264,13 +264,42 @@ class TestSecaoEstados(unittest.TestCase):
         )
         self.assertEqual(
             self._principal(dois),
-            '<p class="estados-resumo-principal">2 estados com atraso recorrente: <strong>DF</strong> e <strong>MG</strong></p>',
+            '<p class="estados-resumo-principal">2 estados com atraso recorrente: <strong>DF</strong> e&nbsp;<strong>MG</strong></p>',
         )
         self.assertEqual(
             self._principal(tres),
             '<p class="estados-resumo-principal">3 estados com atraso recorrente: '
-            "<strong>DF</strong>, <strong>MG</strong> e <strong>SP</strong></p>",
+            "<strong>DF</strong>, <strong>MG</strong> e&nbsp;<strong>SP</strong></p>",
         )
+
+    def test_negrito_so_nos_recorrentes(self):
+        itens = self._estado("DF", 5, 3) + self._estado("RJ", 5, 0)
+        linhas = _secao(montar_html_entregues(_hist2(itens), HOJE, dados_em=HOJE))
+        self.assertIn('<td role="cell" data-label="Estado"><strong>DF</strong> <span class="selo-recorrente">', linhas)
+        self.assertIn('<td role="cell" data-label="Estado">RJ</td>', linhas)
+        self.assertNotIn("<strong>RJ</strong> <span", linhas)
+
+    def test_titulo_da_semana_visivel_e_rotulos_novos(self):
+        html = montar_html_entregues(_hist2([_v2("SP", 9)]), HOJE, dados_em=HOJE)
+        self.assertIn('<h2 id="titulo-semana-0" class="entregues-titulo">Entregas desta semana', html)
+        self.assertIn('<h2 id="titulo-semana-1" class="entregues-titulo">Entregas da semana anterior', html)
+        self.assertNotIn('id="titulo-semana-0" class="sr-only"', html)
+        self.assertIn("Média de dias até a entrega", html)
+        self.assertIn('<th role="columnheader" scope="col">Dias até entregar</th>', html)
+        self.assertIn('data-label="Dias até entregar"', html)
+        self.assertNotIn('data-label="Dias"', html)
+
+    def test_dias_no_singular_e_no_plural(self):
+        from correios.pagina_entregues import _dias_texto
+
+        self.assertEqual(_dias_texto(0.5), "0,5&nbsp;dia")
+        self.assertEqual(_dias_texto(1.0), "1,0&nbsp;dia")
+        self.assertEqual(_dias_texto(1.5), "1,5&nbsp;dia")
+        self.assertEqual(_dias_texto(1.9), "1,9&nbsp;dia")
+        self.assertEqual(_dias_texto(2.0), "2,0&nbsp;dias")
+        self.assertEqual(_dias_texto(9.0), "9,0&nbsp;dias")
+        # 1,96 aparece como "2,0": o plural acompanha o número mostrado
+        self.assertEqual(_dias_texto(1.96), "2,0&nbsp;dias")
 
     def test_nenhum_recorrente_com_e_sem_entregas_fora_do_prazo(self):
         com_atraso = self._principal(self._estado("RJ", 5, 1))

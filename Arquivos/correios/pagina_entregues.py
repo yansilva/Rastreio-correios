@@ -53,12 +53,19 @@ def _fmt_dias(valor: float) -> str:
     return f"{valor:.1f}".replace(".", ",")
 
 
+def _dias_texto(valor: float) -> str:
+    """"1,0 dia" / "2,0 dias": abaixo de 2 é singular, pelo número que aparece (1,96 vira "2,0 dias").
+    O espaço não separável impede a quebra entre o número e a palavra."""
+    unidade = "dia" if round(valor, 1) < 2 else "dias"
+    return f"{_fmt_dias(valor)}&nbsp;{unidade}"
+
+
 def _celula_dias(item: dict) -> str:
     dias = dias_ate_entrega(item)
     if dias is None:
         return "—"
     # Espaço não separável: "1,9 dias" não quebra no celular
-    texto = f"{_fmt_dias(dias)}&nbsp;dias"
+    texto = _dias_texto(dias)
     if dias > LIMITE_DIAS_AVISO:
         return f'<span class="dias-badge urgencia-baixa">{texto}</span>'
     return texto
@@ -74,7 +81,7 @@ def _resumo_html(itens: list[dict]) -> str:
         numero_mais = f"#{escape(mais['pedido'])}"
         # Espaços não separáveis: o "·" não fica no início da linha quando o rótulo quebra
         # Só o número e "dias" ficam juntos: a quebra pode acontecer depois de "Mais demorado" (cabe em 375px)
-        rotulo_mais = f"Mais demorado · {_fmt_dias(dias_ate_entrega(mais))}&nbsp;dias"
+        rotulo_mais = f"Mais demorado · {_dias_texto(dias_ate_entrega(mais))}"
     return f"""
             <div class="summary">
                 <div class="summary-card">
@@ -83,7 +90,7 @@ def _resumo_html(itens: list[dict]) -> str:
                 </div>
                 <div class="summary-card">
                     <div class="summary-number">{media}</div>
-                    <div class="summary-label">Média de dias</div>
+                    <div class="summary-label">Média de dias até a entrega</div>
                 </div>
                 <div class="summary-card">
                     <div class="summary-number">{numero_mais}</div>
@@ -104,7 +111,7 @@ def _linhas_html(itens: list[dict]) -> str:
                         <td role="cell" data-label="Cidade" class="col-secundaria">{_texto(item.get("cidade"))}</td>
                         <td role="cell" data-label="Postado em" class="col-secundaria">{_fmt_data(item.get("postado_em"))}</td>
                         <td role="cell" data-label="Entregue em">{_fmt_data(item.get("entregue_em"))}</td>
-                        <td role="cell" data-label="Dias">{_celula_dias(item)}</td>
+                        <td role="cell" data-label="Dias até entregar">{_celula_dias(item)}</td>
                     </tr>"""
     return linhas
 
@@ -135,7 +142,7 @@ def _secao_html(indice: int, titulo: str, itens: list[dict]) -> str:
                             <th role="columnheader" scope="col" class="col-secundaria">Cidade</th>
                             <th role="columnheader" scope="col" class="col-secundaria">Postado em</th>
                             <th role="columnheader" scope="col">Entregue em</th>
-                            <th role="columnheader" scope="col">Dias</th>
+                            <th role="columnheader" scope="col">Dias até entregar</th>
                         </tr>
                     </thead>
                     <tbody role="rowgroup">{_linhas_html(itens)}
@@ -144,7 +151,7 @@ def _secao_html(indice: int, titulo: str, itens: list[dict]) -> str:
             </div>"""
     return f"""
         <section class="entregues-painel" data-painel-semana="{indice}" data-anuncio="{escape(anuncio, quote=True)}" aria-labelledby="titulo-semana-{indice}"{oculta}>
-            <h2 id="titulo-semana-{indice}" class="sr-only">{titulo}</h2>{corpo}
+            <h2 id="titulo-semana-{indice}" class="entregues-titulo">{titulo}</h2>{corpo}
         </section>"""
 
 
@@ -153,10 +160,12 @@ def _linha_estado_html(estado: atraso_estados.EstadoAtraso) -> str:
     uf = escape(estado.uf)
     classe = ' class="estado-recorrente"' if estado.recorrente else ""
     selo = ' <span class="selo-recorrente">Recorrente</span>' if estado.recorrente else ""
-    media = "—" if estado.media_dias_alem is None else f"{_fmt_dias(estado.media_dias_alem)}&nbsp;dias"
+    # Negrito só nos recorrentes: o peso separa quem merece atenção dos demais
+    nome_uf = f"<strong>{uf}</strong>" if estado.recorrente else uf
+    media = "—" if estado.media_dias_alem is None else _dias_texto(estado.media_dias_alem)
     return f"""
                     <tr role="row"{classe}>
-                        <td role="cell" data-label="Estado"><strong>{uf}</strong>{selo}</td>
+                        <td role="cell" data-label="Estado">{nome_uf}{selo}</td>
                         <td role="cell" data-label="Entregas">{estado.entregas}</td>
                         <td role="cell" data-label="Fora do prazo">{estado.atrasadas} ({estado.percentual}%)</td>
                         <td role="cell" data-label="Atraso médio">{media}</td>
@@ -171,7 +180,7 @@ def _frase_principal_html(avaliados: list[atraso_estados.EstadoAtraso]) -> str:
         if any(e.atrasadas for e in avaliados):
             texto += " Ainda há entregas fora do prazo; veja a tabela."
     else:
-        lista = ufs[0] if len(ufs) == 1 else f"{', '.join(ufs[:-1])} e {ufs[-1]}"
+        lista = ufs[0] if len(ufs) == 1 else f"{', '.join(ufs[:-1])} e&nbsp;{ufs[-1]}"
         rotulo = "1 estado" if len(ufs) == 1 else f"{len(ufs)} estados"
         texto = f"{rotulo} com atraso recorrente: {lista}"
     return f'<p class="estados-resumo-principal">{texto}</p>'

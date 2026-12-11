@@ -2222,7 +2222,7 @@ main.orders-list {
 @media (min-width: 641px) {
     .entregues-painel td[data-label="Postado em"],
     .entregues-painel td[data-label="Entregue em"],
-    .entregues-painel td[data-label="Dias"] {
+    .entregues-painel td[data-label="Dias até entregar"] {
         white-space: nowrap;
     }
 }
@@ -2428,6 +2428,14 @@ main.orders-list {
     display: none;
 }
 
+/* Título da semana (visível, como #titulo-estados): cada título aparece só com a sua semana, porque o painel inteiro fica [hidden] */
+.entregues-titulo {
+    margin: 0 0 12px;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--color-text-main);
+}
+
 .entregues-seletor {
     display: inline-flex;
     gap: 4px;
@@ -2483,7 +2491,7 @@ main.orders-list {
 /* Estados com atraso recorrente (topo da página Entregues): caixa neutra, leitura de padrão, sem botão nem link.
    Âmbar (--color-warning-*) é o degrau mais baixo da escala de atraso; nada aqui é urgente. Cores só por token. */
 .estados-atraso {
-    margin-bottom: 24px;
+    margin-bottom: 32px;
     padding: 16px 20px;
     background: var(--color-surface);
     border: 1px solid var(--color-border);
@@ -2719,7 +2727,7 @@ main.orders-list {
         grid-column: 1 / -1;
     }
 
-    .entregues-painel td[data-label="Dias"] {
+    .entregues-painel td[data-label="Dias até entregar"] {
         white-space: nowrap;
     }
 
