@@ -2600,9 +2600,20 @@ main.orders-list {
 
     .estados-resumo {
         grid-area: resumo;
+        /* A coluna tem a altura da linha da grade (a divisória vai de cima a baixo da tabela) e o conteúdo fica centrado
+           na vertical. Se o resumo for mais alto que a tabela, a linha cresce com ele e a tabela fica no topo. */
+        align-self: stretch;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
         margin-bottom: 0;
         padding-left: 24px;
         border-left: 1px solid var(--color-border);
+    }
+
+    /* Em coluna flex as margens não se fundem: a regra solta a margem de baixo para manter os 8px de antes entre ela e as notas */
+    .estados-resumo .estados-regra {
+        margin-bottom: 0;
     }
 }
 
