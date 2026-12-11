@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
+from unittest import mock
 
 TESTS_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = TESTS_DIR.parent
@@ -18,6 +19,7 @@ if str(PROJECT_ROOT) not in sys.path:
 if str(ARQUIVOS_DIR) not in sys.path:
     sys.path.insert(0, str(ARQUIVOS_DIR))
 
+from correios import atraso_estados  # noqa: E402
 from correios.pagina_entregues import gerar_pagina_entregues, montar_html_entregues  # noqa: E402
 from server.config import ServerConfig  # noqa: E402
 from server.handler import RastreioRequestHandler  # noqa: E402
@@ -241,6 +243,89 @@ class TestSecaoEstados(unittest.TestCase):
         secao = _secao(montar_html_entregues(_historico(_item("1", "2026-11-11T10:00:00")), AGORA, dados_em=AGORA))
         self.assertIn("Ainda não há entregas suficientes por estado", secao)
         self.assertNotIn("Recuperando", secao)
+
+    @staticmethod
+    def _estado(uf, total, atrasadas):
+        """`total` entregas em `uf`, as primeiras `atrasadas` com 2 dias além do prazo."""
+        return [_v2(uf, d, 2 if d <= atrasadas else 0, f"{uf}{d}") for d in range(1, total + 1)]
+
+    def _principal(self, itens):
+        secao = _secao(montar_html_entregues(_hist2(itens), HOJE, dados_em=HOJE))
+        inicio = secao.index('<p class="estados-resumo-principal">')
+        return secao[inicio:secao.index("</p>", inicio) + 4]
+
+    def test_frase_principal_com_um_dois_e_tres_recorrentes(self):
+        um = self._estado("DF", 5, 3)
+        dois = um + self._estado("MG", 5, 3)
+        tres = dois + self._estado("SP", 5, 3)
+        self.assertEqual(
+            self._principal(um),
+            '<p class="estados-resumo-principal">1 estado com atraso recorrente: <strong>DF</strong></p>',
+        )
+        self.assertEqual(
+            self._principal(dois),
+            '<p class="estados-resumo-principal">2 estados com atraso recorrente: <strong>DF</strong> e <strong>MG</strong></p>',
+        )
+        self.assertEqual(
+            self._principal(tres),
+            '<p class="estados-resumo-principal">3 estados com atraso recorrente: '
+            "<strong>DF</strong>, <strong>MG</strong> e <strong>SP</strong></p>",
+        )
+
+    def test_nenhum_recorrente_com_e_sem_entregas_fora_do_prazo(self):
+        com_atraso = self._principal(self._estado("RJ", 5, 1))
+        self.assertIn("Nenhum estado com atraso recorrente nos últimos 90 dias.", com_atraso)
+        self.assertIn(" Ainda há entregas fora do prazo; veja a tabela.", com_atraso)
+        sem_atraso = self._principal(self._estado("RJ", 5, 0))
+        self.assertIn("Nenhum estado com atraso recorrente nos últimos 90 dias.</p>", sem_atraso)
+        self.assertNotIn("Ainda há", sem_atraso)
+
+    def test_regra_usa_as_constantes(self):
+        secao = _secao(montar_html_entregues(_hist2(self._estado("DF", 5, 3)), HOJE, dados_em=HOJE))
+        self.assertIn(
+            '<p class="estados-regra">Um estado é recorrente quando tem, nos últimos 90 dias, 5 ou mais entregas, '
+            "3 ou mais fora do prazo e pelo menos 20% fora do prazo.</p>",
+            secao,
+        )
+        with (
+            mock.patch.object(atraso_estados, "JANELA_DIAS", 60),
+            mock.patch.object(atraso_estados, "MINIMO_ENTREGAS", 4),
+            mock.patch.object(atraso_estados, "MINIMO_ATRASADAS", 2),
+            mock.patch.object(atraso_estados, "PERCENTUAL_MINIMO", 25),
+        ):
+            trocada = _secao(montar_html_entregues(_hist2(self._estado("DF", 5, 3)), HOJE, dados_em=HOJE))
+        self.assertIn(
+            "nos últimos 60 dias, 4 ou mais entregas, 2 ou mais fora do prazo e pelo menos 25% fora do prazo.", trocada
+        )
+
+    def test_resumo_antes_da_tabela_e_notas_dentro_dele(self):
+        itens = self._estado("DF", 5, 3) + [_v2("BA", 1, pedido="b1"), {**_v2("SP", 2, pedido="9"), "dt_prevista": None}]
+        andamento = {"tentativas": {}, "sem_entrega": [], "feitos": 80, "restantes": 240}
+        secao = _secao(montar_html_entregues(_hist2(itens, andamento), HOJE, dados_em=HOJE))
+        self.assertLess(secao.index('class="estados-meta"'), secao.index('class="estados-corpo"'))
+        self.assertLess(secao.index('class="estados-corpo"'), secao.index('class="estados-resumo"'))
+        self.assertLess(secao.index('class="estados-resumo"'), secao.index('class="table-wrapper"'))
+        resumo = secao[secao.index('class="estados-resumo"'):secao.index('class="table-wrapper"')]
+        self.assertIn("Recuperando entregas anteriores: 80 de 320", resumo)
+        self.assertIn("Poucas entregas para avaliar: BA (1)", resumo)
+        self.assertIn("1 entrega sem data prevista ou estado ficou fora da conta.", resumo)
+        self.assertLess(resumo.index("Recuperando"), resumo.index("Poucas"))
+        self.assertLess(resumo.index("Poucas"), resumo.index("fora da conta"))
+        # Depois da tabela não sobra nota nenhuma
+        self.assertNotIn("estados-nota", secao[secao.index("</table>"):])
+
+    def test_uf_escapada_no_resumo(self):
+        itens = self._estado("<b>x", 5, 3)
+        html = montar_html_entregues(_hist2(itens), HOJE, dados_em=HOJE)
+        # A UF fora do formato é rejeitada pelo backend; o resumo nunca deixa tag solta
+        self.assertNotIn("<b>x", html)
+
+    def test_estado_vazio_sem_corpo_nem_resumo(self):
+        secao = _secao(montar_html_entregues(_hist2([_v2("PE", 1)]), HOJE, dados_em=HOJE))
+        self.assertNotIn("estados-corpo", secao)
+        self.assertNotIn("estados-resumo", secao)
+        self.assertNotIn("estados-regra", secao)
+        self.assertIn("Poucas entregas para avaliar: PE (1)", secao)
 
     def test_semanas_continuam_iguais(self):
         html = montar_html_entregues(_hist2([_v2("SP", 9)]), HOJE, dados_em=HOJE)

@@ -2562,6 +2562,50 @@ main.orders-list {
     border-radius: var(--radius-sm);
 }
 
+/* Resumo (resposta e regra) antes da tabela no HTML: sem caixa, fundo, ícone nem âmbar */
+.estados-resumo {
+    margin-bottom: 16px;
+}
+
+.estados-resumo p {
+    max-width: 52ch;
+}
+
+.estados-resumo-principal {
+    margin: 0 0 6px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-text-main);
+}
+
+.estados-regra {
+    margin: 0 0 4px;
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+}
+
+/* Tela larga: tabela à esquerda e resumo à direita; a ordem do HTML não muda */
+@media (min-width: 1024px) {
+    .estados-corpo {
+        display: grid;
+        grid-template-columns: minmax(0, 640px) minmax(260px, 1fr);
+        grid-template-areas: "tabela resumo";
+        column-gap: 32px;
+        align-items: start;
+    }
+
+    .estados-corpo .table-wrapper {
+        grid-area: tabela;
+    }
+
+    .estados-resumo {
+        grid-area: resumo;
+        margin-bottom: 0;
+        padding-left: 24px;
+        border-left: 1px solid var(--color-border);
+    }
+}
+
 .estados-atraso .empty-state {
     padding: 24px 16px;
     background: transparent;

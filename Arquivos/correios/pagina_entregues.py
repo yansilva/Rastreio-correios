@@ -163,6 +163,29 @@ def _linha_estado_html(estado: atraso_estados.EstadoAtraso) -> str:
                     </tr>"""
 
 
+def _frase_principal_html(avaliados: list[atraso_estados.EstadoAtraso]) -> str:
+    """Resposta da seção: quais estados são recorrentes, na ordem da tabela."""
+    ufs = [f"<strong>{escape(e.uf)}</strong>" for e in avaliados if e.recorrente]
+    if not ufs:
+        texto = f"Nenhum estado com atraso recorrente nos últimos {atraso_estados.JANELA_DIAS} dias."
+        if any(e.atrasadas for e in avaliados):
+            texto += " Ainda há entregas fora do prazo; veja a tabela."
+    else:
+        lista = ufs[0] if len(ufs) == 1 else f"{', '.join(ufs[:-1])} e {ufs[-1]}"
+        rotulo = "1 estado" if len(ufs) == 1 else f"{len(ufs)} estados"
+        texto = f"{rotulo} com atraso recorrente: {lista}"
+    return f'<p class="estados-resumo-principal">{texto}</p>'
+
+
+def _regra_texto() -> str:
+    """A regra de "recorrente", montada com as constantes (nunca com números escritos aqui)."""
+    return (
+        f"Um estado é recorrente quando tem, nos últimos {atraso_estados.JANELA_DIAS} dias, "
+        f"{atraso_estados.MINIMO_ENTREGAS} ou mais entregas, {atraso_estados.MINIMO_ATRASADAS} ou mais "
+        f"fora do prazo e pelo menos {atraso_estados.PERCENTUAL_MINIMO}% fora do prazo."
+    )
+
+
 def _secao_estados_html(historico: dict, agora: datetime) -> str:
     """Seção "Estados com atraso recorrente", acima do seletor de semana. Aceita histórico sem `recuperacao`."""
     resumo_estados = atraso_estados.resumo_por_estado((historico.get("entregas") or {}).values(), agora)
@@ -172,49 +195,63 @@ def _secao_estados_html(historico: dict, agora: datetime) -> str:
     if resumo_estados.desde:
         meta += f" · Dados desde {resumo_estados.desde:%d/%m/%Y}"
 
-    notas_antes = ""
+    notas_recuperacao = ""
     andamento = recuperacao.progresso(historico)
     if andamento:
-        notas_antes = f'\n            <p class="estados-nota">Recuperando entregas anteriores: {andamento[0]} de {andamento[1]}</p>'
+        notas_recuperacao = f'<p class="estados-nota">Recuperando entregas anteriores: {andamento[0]} de {andamento[1]}</p>'
 
-    if resumo_estados.avaliados:
-        linhas = "".join(_linha_estado_html(estado) for estado in resumo_estados.avaliados)
-        corpo = f"""
-            <div class="table-wrapper">
-                <table role="table" class="estados-tabela">
-                    <caption class="sr-only">Entregas fora do prazo por estado, últimos {atraso_estados.JANELA_DIAS} dias</caption>
-                    <thead role="rowgroup">
-                        <tr role="row">
-                            <th role="columnheader" scope="col">Estado</th>
-                            <th role="columnheader" scope="col">Entregas</th>
-                            <th role="columnheader" scope="col">Fora do prazo</th>
-                            <th role="columnheader" scope="col">Atraso médio</th>
-                        </tr>
-                    </thead>
-                    <tbody role="rowgroup">{linhas}
-                    </tbody>
-                </table>
-            </div>"""
-    else:
-        corpo = "\n            " + estado_vazio_html(
-            "Ainda não há entregas suficientes por estado",
-            "Os números aparecem conforme as entregas acontecem. "
-            f"Um estado entra na conta a partir de {atraso_estados.MINIMO_ENTREGAS} entregas nos últimos "
-            f"{atraso_estados.JANELA_DIAS} dias.",
-        )
-
-    notas_depois = ""
+    notas_demais = []
     if resumo_estados.poucas:
         lista = ", ".join(f"{escape(uf)} ({qtd})" for uf, qtd in resumo_estados.poucas)
-        notas_depois += f'\n            <p class="estados-nota">Poucas entregas para avaliar: {lista}</p>'
+        notas_demais.append(f'<p class="estados-nota">Poucas entregas para avaliar: {lista}</p>')
     if resumo_estados.fora_da_conta:
         n = resumo_estados.fora_da_conta
         frase = "1 entrega sem data prevista ou estado ficou" if n == 1 else f"{n} entregas sem data prevista ou estado ficaram"
-        notas_depois += f'\n            <p class="estados-nota">{frase} fora da conta.</p>'
+        notas_demais.append(f'<p class="estados-nota">{frase} fora da conta.</p>')
 
+    if resumo_estados.avaliados:
+        linhas = "".join(_linha_estado_html(estado) for estado in resumo_estados.avaliados)
+        # O resumo vem antes da tabela: o leitor de tela ouve a resposta e a regra antes do detalhe
+        todas = ([notas_recuperacao] if notas_recuperacao else []) + notas_demais
+        notas = "".join(f"\n                    {n}" for n in todas)
+        return f"""<section class="estados-atraso" aria-labelledby="titulo-estados">
+            <h2 id="titulo-estados">Estados com atraso recorrente</h2>
+            <p class="estados-meta">{meta}</p>
+            <div class="estados-corpo">
+                <div class="estados-resumo">
+                    {_frase_principal_html(resumo_estados.avaliados)}
+                    <p class="estados-regra">{_regra_texto()}</p>{notas}
+                </div>
+                <div class="table-wrapper">
+                    <table role="table" class="estados-tabela">
+                        <caption class="sr-only">Entregas fora do prazo por estado, últimos {atraso_estados.JANELA_DIAS} dias</caption>
+                        <thead role="rowgroup">
+                            <tr role="row">
+                                <th role="columnheader" scope="col">Estado</th>
+                                <th role="columnheader" scope="col">Entregas</th>
+                                <th role="columnheader" scope="col">Fora do prazo</th>
+                                <th role="columnheader" scope="col">Atraso médio</th>
+                            </tr>
+                        </thead>
+                        <tbody role="rowgroup">{linhas}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>"""
+
+    vazio = estado_vazio_html(
+        "Ainda não há entregas suficientes por estado",
+        "Os números aparecem conforme as entregas acontecem. "
+        f"Um estado entra na conta a partir de {atraso_estados.MINIMO_ENTREGAS} entregas nos últimos "
+        f"{atraso_estados.JANELA_DIAS} dias.",
+    )
+    antes = f"\n            {notas_recuperacao}" if notas_recuperacao else ""
+    depois = "".join(f"\n            {n}" for n in notas_demais)
     return f"""<section class="estados-atraso" aria-labelledby="titulo-estados">
             <h2 id="titulo-estados">Estados com atraso recorrente</h2>
-            <p class="estados-meta">{meta}</p>{notas_antes}{corpo}{notas_depois}
+            <p class="estados-meta">{meta}</p>{antes}
+            {vazio}{depois}
         </section>"""
 
 

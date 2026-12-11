@@ -568,7 +568,38 @@ Plano: `docs/superpowers/plans/2026-12-10-atraso-por-estado.md`, Tarefa 7 (marca
     - Claro: texto #92400e sobre #fef3c7 = 6,37:1. Barra #b45309 sobre branco = 5,02:1 (não precisa de 3:1 por ser decorativa, mas passa).
     - Escuro: #fbbf24 sobre o fundo a 15% = 8,63:1 sobre #151a21 e 7,93:1 sobre #1b212a (hover). Barra #fbbf24 = 10,47:1.
     - A borda do selo (#fde68a no claro, 1,12:1) é decorativa; quem separa o selo é o fundo e o texto.
-- **Notas (`p.estados-nota`):** 13px, Tinta Discreta, margem 8px 0 0, sem ícone, sem cor de status, sem caixa. Ordem fixa do plano: recuperação logo abaixo da meta; "Poucas entregas para avaliar" e "fora da conta" depois da tabela (ou do vazio). Os três são informação, não alerta: nenhum leva âmbar. Os números da recuperação ("80 de 320") e as quantidades em `tabular-nums`.
+- **Notas (`p.estados-nota`):** 13px, Tinta Discreta, margem 8px 0 0, sem ícone, sem cor de status, sem caixa. Os três são informação, não alerta: nenhum leva âmbar. Os números da recuperação ("80 de 320") e as quantidades em `tabular-nums`. Com tabela, as três notas ficam dentro do resumo (ver abaixo), na ordem: recuperação, poucas entregas, fora da conta. No estado vazio, ficam como antes: recuperação abaixo da meta, as outras duas abaixo do vazio.
+- **Resumo ao lado da tabela (decisão do usuário, 2026-12-10).** Em tela larga a tabela parava em 640px e deixava meia caixa vazia, e a página não explicava por que ES e SC (2 de 6, 33%) ou BA (29%) ficam sem selo. O resumo responde à pergunta da seção e mostra a regra.
+  - **Marcação** (backend, em `_secao_estados_html`; só quando há tabela). Depois de `p.estados-meta`, um contêiner com o resumo **antes** da tabela no HTML (o leitor de tela ouve a resposta e a regra antes do detalhe):
+    ```html
+    <div class="estados-corpo">
+      <div class="estados-resumo">
+        <p class="estados-resumo-principal">2 estados com atraso recorrente: <strong>RJ</strong> e <strong>DF</strong></p>
+        <p class="estados-regra">Um estado é recorrente quando tem, nos últimos 90 dias, 5 ou mais entregas, 3 ou mais fora do prazo e pelo menos 20% fora do prazo.</p>
+        <p class="estados-nota">Recuperando entregas anteriores: 80 de 320</p>          <!-- só com progresso() -->
+        <p class="estados-nota">Poucas entregas para avaliar: RS (4), GO (3), MS (3)</p>  <!-- só com poucas -->
+        <p class="estados-nota">1 entrega sem data prevista ou estado ficou fora da conta.</p>
+      </div>
+      <div class="table-wrapper"><table role="table" class="estados-tabela">…</table></div>
+    </div>
+    ```
+    `section`, `h2`, `p.estados-meta`, a tabela e os textos das notas não mudam; as notas só mudam de lugar.
+  - **Frase principal (`.estados-resumo-principal`):**
+    - 2 ou mais: "N estados com atraso recorrente: RJ e DF"; com 3 ou mais, vírgulas e "e" antes do último ("RJ, DF e SC"). Ordem igual à da tabela. Cada UF em `<strong>`, escapada.
+    - 1: "1 estado com atraso recorrente: RJ".
+    - 0: "Nenhum estado com atraso recorrente nos últimos 90 dias." Se algum estado avaliado tiver entregas fora do prazo, segue, na mesma linha: " Ainda há entregas fora do prazo; veja a tabela." Tom neutro: sem verde, sem ícone de check.
+  - **Regra (`.estados-regra`):** "Um estado é recorrente quando tem, nos últimos {JANELA_DIAS} dias, {MINIMO_ENTREGAS} ou mais entregas, {MINIMO_ATRASADAS} ou mais fora do prazo e pelo menos {PERCENTUAL_MINIMO}% fora do prazo." Montada com as constantes de `Arquivos/correios/atraso_estados.py`, nunca com números escritos no texto.
+  - **Visual (não compete com a tabela nem parece alerta):**
+    - Sem caixa, sem fundo, sem ícone e sem âmbar: o âmbar fica no selo e na barra da tabela. As UFs da frase ficam só em negrito, sem selo.
+    - Frase principal em 14px peso 600, Tinta (abaixo do título de 16px), margem 0 0 6px.
+    - Regra em 13px, Tinta Discreta, margem 0 0 4px. Notas como definido acima.
+    - Linhas de no máximo 52ch.
+  - **Layout:**
+    - **1024px ou mais: duas colunas.** `.estados-corpo` em grade: `grid-template-columns: minmax(0, 640px) minmax(260px, 1fr)`, `column-gap: 32px`, `align-items: start`; a tabela na coluna 1 e o resumo na coluna 2 (`grid-template-areas: "tabela resumo"`, sem mudar a ordem do HTML). O resumo tem `border-left: 1px solid var(--color-border)` e `padding-left: 24px`, o que separa as duas leituras sem criar outra caixa. Se a coluna do resumo ficar abaixo de 260px, quem encolhe é a tabela (`minmax(0, 640px)`), nunca o resumo.
+    - **Até 1023px: uma coluna, resumo em cima.** O resumo vem antes da tabela, como no HTML (resposta antes do detalhe), sem borda lateral, com 16px de margem abaixo. A tabela segue com a largura máxima de 640px (e vira cartões até 640px).
+    - **360px:** o texto quebra à vontade; nada de rolagem lateral.
+  - **Estado vazio** ("Ainda não há entregas suficientes por estado"): continua como está, sem `.estados-corpo` e sem resumo.
+  - **Conferir:** 360, 640, 641, 1023, 1024 e 1440px, claro e escuro. Em 1024px, a coluna do resumo precisa ter pelo menos 260px; em 1440px, a frase principal cabe numa linha.
 - **Sem estado avaliado:** o `.empty-state` padrão (`estado_vazio_html`, ícone neutro, título 20px) dentro da seção, no lugar do `.table-wrapper`; com a seção já sendo caixa, o vazio de dentro fica sem borda e sem fundo próprios e com 24×16px de espaço interno. As notas continuam abaixo.
 - **Por largura:**
   - **641px ou mais:** tabela de 4 colunas, largura máxima 640px, à esquerda da seção. Linha de 44px.
