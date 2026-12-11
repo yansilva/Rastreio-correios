@@ -289,6 +289,74 @@ class TestSecaoEstados(unittest.TestCase):
         self.assertIn('data-label="Dias até entregar"', html)
         self.assertNotIn('data-label="Dias"', html)
 
+    def _celulas_prazo(self, itens, **kw):
+        html = montar_html_entregues(_hist2(itens), HOJE, dados_em=HOJE)
+        tabela = html[html.index('data-painel-semana="0"'):html.index('data-painel-semana="1"')]
+        return tabela.split('data-label="Fora do prazo">')[1:]
+
+    def test_selo_fora_do_prazo_plural_e_singular(self):
+        dois = self._celulas_prazo([_v2("SP", 9, 2, "a")])[0]
+        self.assertIn(
+            '<span class="selo-prazo" title="Previsto para 07/12/2026 · chegou em 09/12/2026">+2&nbsp;dias</span>', dois
+        )
+        self.assertIn('<span class="sr-only"> além da data prevista pelos Correios</span>', dois)
+        um = self._celulas_prazo([_v2("SP", 9, 1, "b")])[0]
+        self.assertIn(">+1&nbsp;dia</span>", um)
+
+    def test_no_prazo_com_zero_e_com_negativo(self):
+        for alem in (0, -1):
+            celula = self._celulas_prazo([_v2("SP", 9, alem, "c")])[0]
+            self.assertTrue(celula.startswith('<span class="prazo-ok">No prazo</span>'), celula[:80])
+            self.assertNotIn("selo-prazo", celula.split("</td>")[0])
+
+    def test_sem_data_prevista_traco_e_texto_para_leitor(self):
+        sem = {**_v2("SP", 9, pedido="d"), "dt_prevista": None}
+        celula = self._celulas_prazo([sem])[0]
+        self.assertTrue(
+            celula.startswith('<span class="prazo-sem" aria-hidden="true">—</span><span class="sr-only">sem data prevista</span>')
+        )
+
+    def test_data_com_html_nao_vira_marcacao(self):
+        estranha = {**_v2("SP", 9, pedido="e"), "dt_prevista": "<b>x</b>"}
+        html = montar_html_entregues(_hist2([estranha]), HOJE, dados_em=HOJE)
+        self.assertNotIn("<b>x", html)
+
+    def test_coluna_na_ordem_certa_nas_duas_semanas(self):
+        html = montar_html_entregues(_hist2([_v2("SP", 9, 2, "f"), _v2("SP", 3, 1, "g")]), HOJE, dados_em=HOJE)
+        # Sem estado avaliado não há tabela de estados: sobram os dois cabeçalhos das semanas
+        self.assertEqual(html.count('scope="col">Fora do prazo</th>'), 2)
+        for painel in ("0", "1"):
+            trecho = html[html.index(f'data-painel-semana="{painel}"'):]
+            cab = trecho[trecho.index("<thead"):trecho.index("</thead>")]
+            self.assertLess(cab.index("Entregue em"), cab.index("Fora do prazo"))
+            self.assertLess(cab.index("Fora do prazo"), cab.index("Dias até entregar"))
+            corpo = trecho[trecho.index("<tbody"):]
+            linha = corpo[:corpo.index("</tr>")]
+            self.assertLess(linha.index('data-label="Entregue em"'), linha.index('data-label="Fora do prazo"'))
+            self.assertLess(linha.index('data-label="Fora do prazo"'), linha.index('data-label="Dias até entregar"'))
+            self.assertIn("selo-prazo", linha)
+
+    def _contagem(self, itens, painel="0"):
+        html = montar_html_entregues(_hist2(itens), HOJE, dados_em=HOJE)
+        trecho = html[html.index(f'data-painel-semana="{painel}"'):]
+        inicio = trecho.index('<div class="summary-card">')
+        cartao = trecho[inicio:trecho.index("</div>\n                <div", inicio)]
+        return cartao
+
+    def test_contagem_no_cartao_entregues(self):
+        # 6 entregas esta semana (dias 7 a 9 e mais três no mesmo dia), 1 atrasada: 17%
+        itens = [_v2("SP", 7, 1, "h1")] + [_v2("SP", 8, 0, f"h{n}") for n in range(2, 7)]
+        cartao = self._contagem(itens)
+        self.assertIn('<div class="summary-sub">1 fora do prazo (17%)</div>', cartao)
+        plural = self._contagem(itens + [_v2("SP", 9, 3, "h7")])
+        self.assertIn("2 fora do prazo (29%)", plural)
+        nenhuma = self._contagem([_v2("SP", 8, 0, "i1")])
+        self.assertIn('<div class="summary-sub">Nenhuma fora do prazo</div>', nenhuma)
+
+    def test_contagem_na_semana_anterior(self):
+        cartao = self._contagem([_v2("SP", 2, 2, "j1"), _v2("SP", 3, 0, "j2")], painel="1")
+        self.assertIn("1 fora do prazo (50%)", cartao)
+
     def test_dias_no_singular_e_no_plural(self):
         from correios.pagina_entregues import _dias_texto
 

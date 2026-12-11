@@ -2222,7 +2222,8 @@ main.orders-list {
 @media (min-width: 641px) {
     .entregues-painel td[data-label="Postado em"],
     .entregues-painel td[data-label="Entregue em"],
-    .entregues-painel td[data-label="Dias até entregar"] {
+    .entregues-painel td[data-label="Dias até entregar"],
+    .entregues-painel td[data-label="Fora do prazo"] {
         white-space: nowrap;
     }
 }
@@ -2556,18 +2557,40 @@ main.orders-list {
     box-shadow: inset 3px 0 0 var(--color-warning);
 }
 
-.selo-recorrente {
+/* Mesmo selo para "contra a data prevista": "Recorrente" (estados) e "+2 dias" (coluna Fora do prazo das entregas) */
+.selo-recorrente,
+.selo-prazo {
     display: inline-block;
-    margin-left: 6px;
     padding: 2px 8px;
     font-size: 0.75rem;
     font-weight: 600;
     line-height: 1.4;
     white-space: nowrap;
+    font-variant-numeric: tabular-nums;
     color: var(--color-warning-text);
     background: var(--color-warning-bg);
     border: 1px solid var(--color-warning-border);
     border-radius: var(--radius-sm);
+}
+
+.selo-recorrente {
+    margin-left: 6px;
+}
+
+/* "No prazo" e "—" na coluna Fora do prazo: texto discreto, sem selo e sem verde (no prazo é o esperado) */
+.prazo-ok,
+.prazo-sem {
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+}
+
+/* Linha de contagem abaixo do rótulo do cartão "Entregues" */
+.summary-sub {
+    margin-top: 4px;
+    font-size: 0.8125rem;
+    font-weight: 400;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
 }
 
 /* Resumo (resposta e regra) antes da tabela no HTML: sem caixa, fundo, ícone nem âmbar */
@@ -2698,13 +2721,14 @@ main.orders-list {
         padding: 14px 10px;
     }
 
-    .entregues-painel thead th:nth-child(1) { width: 8%; }
-    .entregues-painel thead th:nth-child(2) { width: 21%; }
-    .entregues-painel thead th:nth-child(3) { width: 25%; }
-    .entregues-painel thead th:nth-child(4) { width: 9%; }
-    .entregues-painel thead th:nth-child(5) { width: 14%; }
-    .entregues-painel thead th:nth-child(6) { width: 14%; }
-    .entregues-painel thead th:nth-child(7) { width: 9%; }
+    .entregues-painel thead th:nth-child(1) { width: 7%; }
+    .entregues-painel thead th:nth-child(2) { width: 17%; }
+    .entregues-painel thead th:nth-child(3) { width: 22%; }
+    .entregues-painel thead th:nth-child(4) { width: 8%; }
+    .entregues-painel thead th:nth-child(5) { width: 13%; }
+    .entregues-painel thead th:nth-child(6) { width: 13%; }
+    .entregues-painel thead th:nth-child(7) { width: 11%; }
+    .entregues-painel thead th:nth-child(8) { width: 9%; }
 
     .entregues-nome {
         display: -webkit-box;
@@ -2727,7 +2751,8 @@ main.orders-list {
         grid-column: 1 / -1;
     }
 
-    .entregues-painel td[data-label="Dias até entregar"] {
+    .entregues-painel td[data-label="Dias até entregar"],
+    .entregues-painel td[data-label="Fora do prazo"] {
         white-space: nowrap;
     }
 
@@ -3691,13 +3716,14 @@ b,
    de linha em vez de invadir "Postado em" */
 @media (min-width: 1024px) {
     /* Postado em e Entregue em levam data e hora ("07/12/2026 14:32", ~112px + padding): 14% cada, para não sair da célula */
-    .entregues-painel thead th:nth-child(1) { width: 8%; }
-    .entregues-painel thead th:nth-child(2) { width: 14%; }
-    .entregues-painel thead th:nth-child(3) { width: 27%; }
-    .entregues-painel thead th:nth-child(4) { width: 13%; }
+    .entregues-painel thead th:nth-child(1) { width: 7%; }
+    .entregues-painel thead th:nth-child(2) { width: 11%; }
+    .entregues-painel thead th:nth-child(3) { width: 24%; }
+    .entregues-painel thead th:nth-child(4) { width: 11%; }
     .entregues-painel thead th:nth-child(5) { width: 14%; }
     .entregues-painel thead th:nth-child(6) { width: 14%; }
     .entregues-painel thead th:nth-child(7) { width: 10%; }
+    .entregues-painel thead th:nth-child(8) { width: 9%; }
 
     .entregues-painel td[data-label="Cidade"] {
         min-width: 120px;
@@ -3763,18 +3789,20 @@ b,
     }
 
     .entregues-painel thead th:nth-child(1) { width: 9%; }
-    .entregues-painel thead th:nth-child(2) { width: 20%; }
-    .entregues-painel thead th:nth-child(3) { width: 34%; }
-    .entregues-painel thead th:nth-child(6) { width: 20%; }
-    .entregues-painel thead th:nth-child(7) { width: 17%; }
+    .entregues-painel thead th:nth-child(2) { width: 17%; }
+    .entregues-painel thead th:nth-child(3) { width: 29%; }
+    .entregues-painel thead th:nth-child(6) { width: 18%; }
+    .entregues-painel thead th:nth-child(7) { width: 15%; }
+    .entregues-painel thead th:nth-child(8) { width: 12%; }
 }
 
 @media (min-width: 641px) and (max-width: 767px) {
-    .entregues-painel thead th:nth-child(1) { width: 11%; }
-    .entregues-painel thead th:nth-child(2) { width: 17%; }
-    .entregues-painel thead th:nth-child(3) { width: 33%; }
-    .entregues-painel thead th:nth-child(6) { width: 23%; }
+    .entregues-painel thead th:nth-child(1) { width: 10%; }
+    .entregues-painel thead th:nth-child(2) { width: 15%; }
+    .entregues-painel thead th:nth-child(3) { width: 27%; }
+    .entregues-painel thead th:nth-child(6) { width: 20%; }
     .entregues-painel thead th:nth-child(7) { width: 16%; }
+    .entregues-painel thead th:nth-child(8) { width: 12%; }
 }
 
 /* Título do console de logs (antes um style="" no HTML: a CSP não aceita estilo inline) */

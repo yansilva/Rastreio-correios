@@ -71,6 +71,37 @@ def _celula_dias(item: dict) -> str:
     return texto
 
 
+def _celula_prazo(item: dict) -> str:
+    """"Fora do prazo": o selo com os dias além da data prevista, "No prazo" ou o traço sem data prevista."""
+    alem = atraso_estados.dias_alem_do_prazo(item)
+    if alem is None:
+        return '<span class="prazo-sem" aria-hidden="true">—</span><span class="sr-only">sem data prevista</span>'
+    if alem <= 0:
+        return '<span class="prazo-ok">No prazo</span>'
+    prevista = datetime.fromisoformat(item["dt_prevista"])
+    chegada = datetime.fromisoformat(item["chegada_em"])
+    titulo = escape(f"Previsto para {prevista:%d/%m/%Y} · chegou em {chegada:%d/%m/%Y}", quote=True)
+    unidade = "dia" if alem == 1 else "dias"
+    return (
+        f'<span class="selo-prazo" title="{titulo}">+{alem}&nbsp;{unidade}</span>'
+        '<span class="sr-only"> além da data prevista pelos Correios</span>'
+    )
+
+
+def _contagem_fora_do_prazo(itens: list[dict]) -> str:
+    """Linha do cartão "Entregues": quantas chegaram depois da data prevista, sobre o total da semana.
+    Entregas sem data prevista não contam como fora do prazo (mas entram no total)."""
+    fora = 0
+    for item in itens:
+        alem = atraso_estados.dias_alem_do_prazo(item)
+        if alem is not None and alem > 0:
+            fora += 1
+    if not fora:
+        return "Nenhuma fora do prazo"
+    percentual = (fora * 200 + len(itens)) // (len(itens) * 2)
+    return f"{fora} fora do prazo ({percentual}%)"
+
+
 def _resumo_html(itens: list[dict]) -> str:
     info = resumo(itens)
     media = "—" if info["media_dias"] is None else _fmt_dias(info["media_dias"])
@@ -87,6 +118,7 @@ def _resumo_html(itens: list[dict]) -> str:
                 <div class="summary-card">
                     <div class="summary-number">{info["total"]}</div>
                     <div class="summary-label">Entregues</div>
+                    <div class="summary-sub">{_contagem_fora_do_prazo(itens)}</div>
                 </div>
                 <div class="summary-card">
                     <div class="summary-number">{media}</div>
@@ -111,6 +143,7 @@ def _linhas_html(itens: list[dict]) -> str:
                         <td role="cell" data-label="Cidade" class="col-secundaria">{_texto(item.get("cidade"))}</td>
                         <td role="cell" data-label="Postado em" class="col-secundaria">{_fmt_data(item.get("postado_em"))}</td>
                         <td role="cell" data-label="Entregue em">{_fmt_data(item.get("entregue_em"))}</td>
+                        <td role="cell" data-label="Fora do prazo">{_celula_prazo(item)}</td>
                         <td role="cell" data-label="Dias até entregar">{_celula_dias(item)}</td>
                     </tr>"""
     return linhas
@@ -142,6 +175,7 @@ def _secao_html(indice: int, titulo: str, itens: list[dict]) -> str:
                             <th role="columnheader" scope="col" class="col-secundaria">Cidade</th>
                             <th role="columnheader" scope="col" class="col-secundaria">Postado em</th>
                             <th role="columnheader" scope="col">Entregue em</th>
+                            <th role="columnheader" scope="col">Fora do prazo</th>
                             <th role="columnheader" scope="col">Dias até entregar</th>
                         </tr>
                     </thead>

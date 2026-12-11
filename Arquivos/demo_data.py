@@ -163,7 +163,9 @@ def _gravar_historico_demo(pasta: str, agora: datetime) -> None:
         ("41609", "Larissa Teixeira", "SALVADOR/BA", 3, 9, 6),
     ):
         entregue = segunda_anterior + timedelta(days=dia, hours=hora)
-        entregas[f"BR9{pedido}BR"] = _entrega_do_historico(pedido, cliente, cidade, entregue, dias_viagem, 0)
+        # A entrega de São Paulo chegou 1 dia depois do previsto: a semana anterior mostra um selo "+1 dia"
+        alem = 1 if pedido == "41622" else 0
+        entregas[f"BR9{pedido}BR"] = _entrega_do_historico(pedido, cliente, cidade, entregue, dias_viagem, alem)
     # (pedido, cidade, dias atrás, dias de viagem, dias além do prazo)
     for pedido, cidade, atras, viagem, alem in (
         ("41501", "SALVADOR/BA", 20, 7, 2), ("41502", "SALVADOR/BA", 33, 8, 3), ("41503", "FEIRA DE SANTANA/BA", 47, 9, 1),

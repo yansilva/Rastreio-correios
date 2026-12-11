@@ -553,6 +553,29 @@ Modelo: o vazio do Frete, o melhor da 26ª crítica. Substitui o vazio antigo, q
 - **Resumo:** três cartões (total, média de dias até a entrega, mais demorado). O rótulo do mais demorado quebra depois de "Mais demorado"; só "10,0&nbsp;dias" fica junto.
 - **Lista:** tabela com Pedido, Cliente, Rastreio (mono, com "Copiar rastreio"), Cidade, Postado em, Entregue em e Dias até entregar. No celular vira cartões, com Cidade e Postado em ocultos na tela e presentes para o leitor de tela.
 - **Dias:** acima de 7 dias, `.dias-badge.urgencia-baixa` (âmbar, decisão do usuário).
+- **Fora do prazo por entrega (`.selo-prazo`, pedido do usuário em 2026-12-11).** Mostra qual entrega da semana chegou depois da data prevista pelos Correios, a mesma regra do "Fora do prazo" da tabela de estados (`atraso_estados.dias_alem_do_prazo(item) > 0`). Liga a lista do dia a dia à análise por estado. Vale igual para esta semana e para a semana anterior.
+  - **Onde:** coluna nova **"Fora do prazo"**, logo depois de "Entregue em" e antes de "Dias até entregar" (lê-se "entregue em 09/12, 2 dias além do previsto"). Coluna do tamanho do conteúdo (`width: 1%; white-space: nowrap`), números e selo alinhados à esquerda. Não vai dentro de "Entregue em" nem de "Dias até entregar": cada medida na sua coluna, para não se confundirem.
+  - **Conteúdo da célula:**
+    - Atrasou (valor > 0): selo `+2&nbsp;dias` (`+1&nbsp;dia` no singular; o valor é inteiro, por dia de calendário).
+    - No prazo (valor 0 ou menos): o texto "No prazo", 13px, Tinta Discreta, sem selo.
+    - Sem `dt_prevista` ou sem chegada (None): "—" em Tinta Discreta, com `.sr-only` "sem data prevista".
+  - **Marcação** (backend, `pagina_entregues.py`, tudo escapado):
+    ```html
+    <td role="cell" data-label="Fora do prazo">
+      <span class="selo-prazo" title="Previsto para 07/12/2026 · chegou em 09/12/2026">+2&nbsp;dias</span><span class="sr-only"> além da data prevista pelos Correios</span>
+    </td>
+    <td role="cell" data-label="Fora do prazo"><span class="prazo-ok">No prazo</span></td>
+    <td role="cell" data-label="Fora do prazo"><span class="prazo-sem" aria-hidden="true">—</span><span class="sr-only">sem data prevista</span></td>
+    ```
+    Cabeçalho: `<th role="columnheader" scope="col">Fora do prazo</th>`. O `title` com as duas datas é um extra para o mouse no PC; o leitor de tela ouve "Fora do prazo, +2 dias além da data prevista pelos Correios".
+  - **Estilo:** `.selo-prazo` é o mesmo selo de `.selo-recorrente` (mesma família de significado: "contra a data prevista"), sem a margem à esquerda: 12px peso 600, 2×8px, raio de 6px (`--radius-sm`), fundo `--color-warning-bg`, texto `--color-warning-text`, borda 1px `--color-warning-border`, `tabular-nums`. Contraste já medido: 6,37:1 (claro) e 8,63:1 (escuro). Recomenda-se uma regra comum (`.selo-recorrente, .selo-prazo`).
+  - **Convivência com o selo de "Dias até entregar" (`.dias-badge.urgencia-baixa`, > 7 dias):** os dois são âmbar porque os dois falam de demora (um significado por cor), mas medem coisas diferentes e se distinguem por **forma, coluna e texto**:
+    - `.dias-badge`: pílula (raio cheio), 13px peso 700, sem borda, número de dias corridos desde a postagem ("9,0 dias"), na coluna "Dias até entregar".
+    - `.selo-prazo`: retângulo de raio 6px com borda, 12px peso 600, sempre com sinal de mais ("+2 dias"), na coluna "Fora do prazo".
+    - Numa linha há no máximo esses dois pontos âmbar; nada de fundo tingido na linha, nem barra, nem cor no texto das outras células. As entregas no prazo não ganham cor nenhuma (verde não: no prazo é o esperado, não notícia).
+  - **Larguras (desktop primeiro):** a coluna mede ~90px (o cabeçalho "Fora do prazo" é o mais largo). Em 1440px cabe sem mudança. Em 1024px, conferir: se a tabela não couber sem rolar, Postado em e Entregue em saem de 14% para 12%; se ainda faltar, rola dentro do `.table-wrapper` (regra geral), nunca a página.
+  - **Celular (só não quebrar):** no cartão, a linha "Fora do prazo" com o rótulo do `data-label` e o selo, `nowrap`; sem mudança de layout do cartão.
+  - **Contagem na semana (`.summary-sub`, aprovada pelo usuário em 2026-12-11).** No cartão "Entregues" da semana, uma linha abaixo do número e do rótulo: "5 fora do prazo (17%)", em 13px, peso 400, Tinta Discreta, `tabular-nums` e 4px de margem acima (sem âmbar: é resumo, não alerta). Com zero, "Nenhuma fora do prazo". A porcentagem é arredondada (metade para cima) sobre o total de entregas da semana, inclusive as sem data prevista; estas nunca contam como fora do prazo. Vale para esta semana e para a anterior. É uma linha dentro do cartão, não um quarto cartão (que empurraria os três atuais e repetiria a seção de estados).
 - **Semana vazia:** só o estado vazio.
 
 ### Estados com atraso recorrente (`.estados-atraso`, página Entregues, definido em 2026-12-10)
